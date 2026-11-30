@@ -44,7 +44,7 @@ The folders, in the order of the work:
 `docs/judge_path/` holds the page that shows how the judge turns a run into a verdict.
 
 The transcripts are not part of this repository. They are a dataset of their own, at
-`https://huggingface.co/datasets/<account>/eo-agent-behavioural-testing-transcripts`.
+`https://huggingface.co/datasets/Aleoikon/eo-agent-behavioural-testing-transcripts`.
 Download it into the folder `transcripts/`, so that `transcripts/<model>/run<N>/` holds the
 transcripts of run N of a model. The code reads them there.
 `transcripts/README.md` (part of the dataset) describes the files of a run folder.
