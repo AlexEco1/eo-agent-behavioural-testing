@@ -1,0 +1,33 @@
+# Where the benchmark downloads are saved, and where they come from.
+# adapters/fetch_data.py downloads to this place, and every adapter script reads from it.
+
+# The folder for the downloads: relative to the repository, or absolute. It needs room for the
+# downloads, with EO_GYM_DATA.zip of 22 GB, and for the band files unpacked from that zip: 1.4 GB
+# of content, about 3.7 GB of disk because they are 759,359 small files.
+data_dir: data
+
+# The pinned sources of each benchmark. folder is relative to data_dir.
+benchmarks:
+  earth_bench_v2:
+    - folder: earth-bench-v2/data
+      huggingface: LvZTTTT/Earth-Bench-V2
+      revision: 5115836f47f19c15c79c8ee3ca6f10869bd6eaf2
+      licence: cc-by-nc-4.0
+    - folder: earth-bench-v2/code/Earth-Agent
+      git: https://github.com/opendatalab/Earth-Agent
+      commit: ca1dfaef750654331308a434966d307f1728fd90
+  geoagentbench:
+    - folder: geoagentbench/repo
+      git: https://github.com/GeoX-Lab/GABench
+      commit: f89537edac05c96a21927e8483cea801366268e4
+      lfs: true
+  eo_gym:
+    - folder: eo-gym/data_hf
+      huggingface: paperuploadacount/EO-Gym
+      revision: 441afe46905dbe265394f99a16d9abdfd5993cdb
+      licence: other
+      # EO_GYM_DATA.zip is 22 GB; the band files the multispectral tasks use (*.tif) are 1.4 GB of
+      # it, unpacked by fetch_data.py into the work folder. image_cache.zip (21 GB) is not needed.
+      files: [README.md, pyproject.toml, config/, datasets/eo_gym_test_set.jsonl,
+              datasets/eo_gym_train_set.jsonl, index_files/masking_eo_gym_fair1m_ms.csv, src/,
+              EO_GYM_DATA.zip]

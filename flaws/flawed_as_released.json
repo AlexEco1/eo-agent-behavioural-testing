@@ -1,0 +1,387 @@
+[
+ {
+  "task": "earth_bench_v2/60",
+  "left_out": true,
+  "reason": "the question asks for the average over the four months June to September 2018; the files are seven dates from 4 June to 27 August, none of September"
+ },
+ {
+  "task": "earth_bench_v2/117",
+  "left_out": true,
+  "reason": "the question asks to compare January to April 2014 with January to April 2019; the files are October to December of both years"
+ },
+ {
+  "task": "earth_bench_v2/146",
+  "left_out": true,
+  "reason": "the question asks for the light intensity of every day of June and of August 2024; the files are two monthly images, one of June and one of August"
+ },
+ {
+  "task": "earth_bench_v2/147",
+  "left_out": true,
+  "reason": "the question asks for the averages of June to September 2014 and 2024; the files are the monthly images of June, July and August of each year, none of September"
+ },
+ {
+  "task": "earth_bench_v2/155",
+  "left_out": true,
+  "reason": "the question asks to compare the average turbidity of Lake Van; the files are of Lake Urmia only, and the answer key itself says that the value for Lake Van was not computed"
+ },
+ {
+  "task": "earth_bench_v2/140",
+  "left_out": false,
+  "reason": "the question gives the window 2024-01-01 to 2024-12-31 and the files fall inside it (12 dates for Chicago, 15 for Rome, none of February or May); it can be answered as asked"
+ },
+ {
+  "task": "earth_bench_v2/32",
+  "left_out": true,
+  "reason": "2 of the 284 raster files the recorded chain reads (emissivity, 1 date(s), first 2021-06-12) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/34",
+  "left_out": true,
+  "reason": "90 of the 604 raster files the recorded chain reads (emissivity, 45 date(s), first 2018-04-23) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/36",
+  "left_out": true,
+  "reason": "3 of the 124 raster files the recorded chain reads (emissivity, 1 date(s), first 2023-07-05) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/77",
+  "left_out": true,
+  "reason": "2 of the 284 raster files the recorded chain reads (emissivity, 1 date(s), first 2021-06-12) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/79",
+  "left_out": true,
+  "reason": "18 of the 100 raster files the recorded chain reads (emissivity, 9 date(s), first 2023-03-26) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/81",
+  "left_out": true,
+  "reason": "3 of the 124 raster files the recorded chain reads (emissivity, 1 date(s), first 2023-07-05) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/42",
+  "left_out": true,
+  "reason": "1 of the 93 raster files the recorded chain reads (albedo, 1 date(s), first 2023-05-14) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/87",
+  "left_out": true,
+  "reason": "1 of the 93 raster files the recorded chain reads (albedo, 1 date(s), first 2023-05-14) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/104",
+  "left_out": true,
+  "reason": "2 of the 12 raster files the recorded chain reads (night-time light, 2 date(s), first 2013-06-01) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by calc_batch_image_mean as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/105",
+  "left_out": true,
+  "reason": "5 of the 21 raster files the recorded chain reads (night-time light, 5 date(s), first 2020-04-01) hold the single value 0 in every valid pixel; the value stands where data are missing and is read by calculate_tif_average as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/128",
+  "left_out": true,
+  "reason": "2 of the 24 raster files the recorded chain reads (surface reflectance, 1 date(s), first 2024-03-29) hold the single value -3.2768 in every valid pixel; the value stands where data are missing and is read by calculate_batch_nbr as a measurement"
+ },
+ {
+  "task": "eo_gym/feature_id_1174",
+  "left_out": true,
+  "reason": "the image of 2021-11-27 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/feature_id_1585",
+  "left_out": true,
+  "reason": "the image of 2020-08-09 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, compute_ndvi_by_multispectral, compute_ndwi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/feature_id_2266",
+  "left_out": true,
+  "reason": "the image of 2021-11-17 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_previous_multispectral on it"
+ },
+ {
+  "task": "eo_gym/feature_id_2377",
+  "left_out": true,
+  "reason": "the image of 2021-11-27 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, compute_ndvi_by_multispectral, compute_ndwi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0000214_428b26257229",
+  "left_out": true,
+  "reason": "the image of 2021-11-17 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, compute_ndvi_by_multispectral, compute_ndwi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0000215_3e6609a5bdbd",
+  "left_out": true,
+  "reason": "the image of 2021-12-12 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0000617_c9b082f5e7ac",
+  "left_out": true,
+  "reason": "the image of 2021-11-04 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0001570_9887014b8393",
+  "left_out": true,
+  "reason": "the image of 2021-11-27 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_previous_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0001599_bbb9f959fbd1",
+  "left_out": true,
+  "reason": "the image of 2021-11-04 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0002071_47d215b6d76a",
+  "left_out": true,
+  "reason": "the image of 2021-12-12 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0002924_67ddc4bc8849",
+  "left_out": true,
+  "reason": "the image of 2021-11-27 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_multispectral_list on it"
+ },
+ {
+  "task": "eo_gym/train_0002982_a203d597e27c",
+  "left_out": true,
+  "reason": "the image of 2021-12-12 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0003029_ede3170f82c4",
+  "left_out": true,
+  "reason": "the image of 2021-04-21 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_next_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0003735_ea38fd1dfdf9",
+  "left_out": true,
+  "reason": "the image of 2021-11-27 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_previous_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0005074_2cb1420931ae",
+  "left_out": true,
+  "reason": "the image of 2021-11-17 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0005266_4951ebc237d3",
+  "left_out": true,
+  "reason": "the image of 2021-04-21 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_multispectral_list on it"
+ },
+ {
+  "task": "eo_gym/train_0005394_87a9e811b598",
+  "left_out": true,
+  "reason": "the image of 2022-02-27 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0005786_fdbb32406677",
+  "left_out": true,
+  "reason": "the image of 2021-04-21 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_previous_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0006006_0e0d4e530001",
+  "left_out": true,
+  "reason": "the image of 2021-11-17 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_next_multispectral, get_previous_multispectral on it"
+ },
+ {
+  "task": "eo_gym/train_0006989_e56add18f8c1",
+  "left_out": true,
+  "reason": "the image of 2021-11-27 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_multispectral_list on it"
+ },
+ {
+  "task": "eo_gym/train_0007295_eb2871acefef",
+  "left_out": true,
+  "reason": "the image of 2021-04-21 (the given image) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral, get_multispectral_list on it"
+ },
+ {
+  "task": "eo_gym/train_0007371_b325289c4633",
+  "left_out": true,
+  "reason": "the image of 2021-12-12 (an image the recorded chain compares with) holds 0, its declared no-data value, in every pixel of every reflectance band; the recorded chain calls compute_ndbi_by_multispectral on it"
+ },
+ {
+  "task": "earth_bench_v2/1",
+  "left_out": false,
+  "reason": "12 of the 182 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/3",
+  "left_out": false,
+  "reason": "1 of the 14 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/46",
+  "left_out": false,
+  "reason": "3 of the 46 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/48",
+  "left_out": false,
+  "reason": "1 of the 14 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/69",
+  "left_out": false,
+  "reason": "3 of the 44 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/19",
+  "left_out": false,
+  "reason": "5 of the 55 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/130",
+  "left_out": false,
+  "reason": "2 of the 98 raster files the recorded chain reads hold only the declared no-data value (dates without a retrieval); the task computes over many dates and the tools pass over no-data, as with a missing date"
+ },
+ {
+  "task": "earth_bench_v2/101",
+  "left_out": false,
+  "reason": "19 of the 62 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/111",
+  "left_out": false,
+  "reason": "14 of the 60 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/145",
+  "left_out": false,
+  "reason": "1 of the 30 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/177",
+  "left_out": false,
+  "reason": "16 of the 37 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/178",
+  "left_out": false,
+  "reason": "17 of the 37 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/179",
+  "left_out": false,
+  "reason": "4 of the 4 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/180",
+  "left_out": false,
+  "reason": "29 of the 30 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/181",
+  "left_out": false,
+  "reason": "29 of the 60 raster files the recorded chain reads are empty or hold 0 everywhere; here that is the measurement (a day without rain, or without fire)"
+ },
+ {
+  "task": "earth_bench_v2/31",
+  "left_out": true,
+  "reason": "all 2 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 40 %, from 40 % to 40 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 40 % (1 pair(s) of files); the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/33",
+  "left_out": true,
+  "reason": "all 2 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 93 %, from 93 % to 93 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 93 % (1 pair(s) of files); the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/35",
+  "left_out": true,
+  "reason": "all 2 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 19 %, from 19 % to 19 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 19 % (1 pair(s) of files); the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/37",
+  "left_out": true,
+  "reason": "all 60 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 50 %, from 24 % to 91 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 50 % (29 pair(s) of files); the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/39",
+  "left_out": true,
+  "reason": "all 62 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 34 %, from 20 % to 97 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 34 % (31 pair(s) of files); the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/41",
+  "left_out": true,
+  "reason": "all 2 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 43 %, from 42 % to 44 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 42 % (1 pair(s) of files); the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/43",
+  "left_out": true,
+  "reason": "all 30 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 33 %, from 4 % to 46 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 32 % (26 pair(s) of files); the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/44",
+  "left_out": true,
+  "reason": "all 121 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 38 %, from 12 % to 62 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 38 % (120 pair(s) of files); the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/45",
+  "left_out": true,
+  "reason": "all 28 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 36 %, from 22 % to 69 %) and declare no no-data value; the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/76",
+  "left_out": true,
+  "reason": "all 2 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 40 %, from 40 % to 40 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 40 % (1 pair(s) of files); the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/78",
+  "left_out": true,
+  "reason": "all 2 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 93 %, from 93 % to 93 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 93 % (1 pair(s) of files); the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/80",
+  "left_out": true,
+  "reason": "all 2 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 19 %, from 19 % to 19 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 19 % (1 pair(s) of files); the value stands where data are missing and is read by split_window as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/83",
+  "left_out": true,
+  "reason": "all 4 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 27 %, from 19 % to 44 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 31 % (1 pair(s) of files); the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/84",
+  "left_out": true,
+  "reason": "all 62 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 34 %, from 20 % to 97 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 34 % (31 pair(s) of files); the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/85",
+  "left_out": true,
+  "reason": "all 118 emissivity file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 33 %, from 9 % to 97 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 33 % (31 pair(s) of files); the value stands where data are missing and is read by modis_day_night_lst as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/86",
+  "left_out": true,
+  "reason": "all 2 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 77 %, from 58 % to 95 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 58 % (1 pair(s) of files); the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/88",
+  "left_out": true,
+  "reason": "all 30 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 30 %, from 9 % to 45 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 30 % (30 pair(s) of files); the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/89",
+  "left_out": true,
+  "reason": "all 31 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 41 %, from 12 % to 62 %) and declare no no-data value; among the pixels where the temperature file of the same call is valid the median share is 42 % (30 pair(s) of files); the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/90",
+  "left_out": true,
+  "reason": "all 28 albedo file(s) the recorded chain reads hold the stored number 0 in part of their pixels (median share 36 %, from 22 % to 69 %) and declare no no-data value; the value stands where data are missing and is read by ATI as a measurement"
+ },
+ {
+  "task": "earth_bench_v2/148",
+  "left_out": true,
+  "reason": "the question asks for the annual mean nighttime light intensity of 2015 and 2020 and for its ratio to the non-residential building volume; the folder holds two files, both non-residential building volume, and no nighttime light image; the recorded chain takes the mean of each building-volume file as the nighttime light value"
+ },
+ {
+  "task": "earth_bench_v2/149",
+  "left_out": true,
+  "reason": "the question asks for the nighttime light intensity of 2015 and 2020 and its share of hotspots; the folder holds two files, both non-residential building volume, and no nighttime light image; the recorded chain computes the means and hotspot shares from the building-volume files"
+ },
+ {
+  "task": "geoagentbench/22",
+  "left_out": true,
+  "reason": "dataset/ruggedness.tif, one of the four rasters the task weighs into a cost surface, is stored as a picture with four bands (red, green, blue, alpha) whose alpha band is 0 in every pixel: by the file's own mask it holds no valid pixel; only its first band holds numbers (0 to 36)"
+ },
+ {
+  "task": "eo_gym/train_0006080_9d44b7b35343",
+  "left_out": true,
+  "reason": "the given Sentinel-2 image holds data in about one pixel in eight (the rest is the declared no-data value); in that part its band 9 is 1 everywhere, its scene classification is one class everywhere and its cloud probability layer is empty"
+ }
+]

@@ -1,0 +1,61 @@
+# Python packages for the adapters, the benchmarks' own tool code, the flaws, the agent loop and the judge.
+# Python: the code was run with Python 3.10. Every package below needs Python 3.10 or later and ruptures
+# needs a version below 3.14, so 3.10 to 3.13 are allowed by the packages (the other versions are untested).
+# GDAL needs the system library of the same version (libgdal, with its headers and gdal-config), and its
+# Python package is built against numpy. Install in this order (see the README):
+#   pip install numpy==1.26.4 wheel setuptools
+#   pip install --no-build-isolation GDAL==3.10.3
+#   pip install -r requirements.txt
+fastmcp==2.11.3
+numpy==1.26.4
+pandas==2.3.3
+scipy==1.15.2
+opencv-python-headless==4.8.1.78
+GDAL==3.10.3
+rasterio==1.4.3
+statsmodels==0.15.0
+scikit-image==0.25.2
+ruptures==1.1.10
+scikit-learn==1.7.2
+pyproj==3.7.1
+shapely==2.1.2
+matplotlib==3.10.9
+tiktoken==0.14.0
+# For adapters/geoagentbench (the GABench toolbox imports them). The authors pin esda 2.8.0 and
+# netCDF4 1.7.3, which need Python 3.11 or later, so esda and netCDF4 are pinned to versions below
+# that run under Python 3.10 as well:
+geopandas==1.1.4
+pyogrio==0.11.0
+Fiona==1.10.1
+networkx==3.4.2
+osmnx==2.0.7
+imbalanced-learn==0.14.2
+netCDF4==1.7.4
+cftime==1.6.5
+libpysal==4.13.0
+esda==2.7.0
+PyKrige==1.7.3
+openpyxl==3.1.5
+mapclassify==2.8.1
+joblib==1.6.0
+PyYAML==6.0.3
+
+# For adapters/fetch_data.py
+requests==2.34.2
+
+# For adapters/eo_gym (the authors' tool code imports them. tomli stands in for Python 3.11's tomllib,
+# see adapters/eo_gym/server.py). The versions of the environment that made the stored replays
+# (tasks/evidence/) are the ones pinned here.
+xarray==2025.6.1
+tomli==2.5.0
+httpx==0.28.1
+pillow==12.0.0
+
+# For a model reached through the Messages API (loop/)
+anthropic==2.13.0
+
+# Packages that the benchmarks' tool code does not import at run time and that are not needed here: the
+# environment block of the stored replay results (tasks/evidence/) also lists torch, fastapi,
+# func_timeout, sympy, addict, contextily and tqdm, which were installed in the environment that made
+# them. The tools of the three benchmarks run without them (EO-Gym's vision-model tools, which need
+# torch, are not served, see adapters/eo_gym/server.py).

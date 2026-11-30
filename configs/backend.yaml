@@ -1,0 +1,96 @@
+# Documentation only, read by no code: the keys `name`, `source`, `release`, `commit` and `build` of
+# `server`, `patch` and `patch_sha256` of `patched`, and `repository` of a model.
+# How the models are served. scripts/run_agents.sh starts the model server from this file, and
+# loop/run.py reads from it where the server listens and how a model behind an API is asked.
+# The settings each model's card reports (sampling values, reasoning effort, text for the system
+# prompt, whether earlier thoughts go back into the conversation) are in configs/models.yaml.
+
+server:
+  name: llama.cpp
+  source: https://github.com/ggml-org/llama.cpp
+  release: b12465
+  commit: 9214bdb554544c35e4a9e2c2e8b75d8cfee330ab
+  build: b12465-9214bdb55          # what the server reports as build_info
+  # The unpacked release (its build for Linux with CUDA 12.8, the CUDA runtime files in cudart/).
+  # A placeholder: put the folder here or set the environment variable LLAMA_SERVER_DIR.
+  folder: <folder of the unpacked release>
+  library_path: ["{folder}", "{folder}/cudart"]      # LD_LIBRARY_PATH of the server process
+  host: 127.0.0.1
+  port: 8080
+  context: 131072                  # tokens, for every model that names no other context below
+  # The command line. {folder}, {model_file}, {model}, {context}, {host} and {port} are filled in.
+  command: ["{folder}/llama-server", -m, "{model_file}", --alias, "{model}", -c, "{context}",
+            -ngl, all, -np, "1", --fit, "off", --host, "{host}", --port, "{port}", --no-webui]
+  start_wait_seconds: 600          # the server has to answer /health within this time
+  # The one library file that a second server folder replaces (see `patched` below). After every
+  # start the file the server process has loaded is compared with the checksum expected. Both
+  # `library` entries are read: scripts/run_agents_config.py takes the one of the folder a model is
+  # served from, scripts/judge_runs_config.py takes this one.
+  library:
+    file: libllama-common.so.1.0.0
+    sha256: 5604eb6a0bccb5ab59f634aed61a71cd4ab6af738bc34635f725527e8ee75c85
+
+# A copy of the release folder in which one file differs: the library above, built from the source
+# of the same release plus server/union_args.diff (server/README.md says what it changes and how it
+# is built). Models with `patched: true` below are served from this folder, and the loop writes the
+# file's name and SHA-256 into each of their transcripts (--server-library).
+patched:
+  # A placeholder: put the folder here or set the environment variable LLAMA_PATCHED_SERVER_DIR.
+  folder: <copy of the release folder with the replaced library file>
+  patch: server/union_args.diff
+  patch_sha256: d5c7ac80506e5e1781933a918d55b580dcaaa4ee1430f23ba396ee29fb32d2f2
+  library:            # the same file name as above, with the checksum of the replaced file
+    file: libllama-common.so.1.0.0
+    sha256: 6f5badd3740882954e8b08c5c47f16bae7494544aee30f7b057f8df61ea31362
+
+# The folder that holds the model files below. A placeholder: put the folder here or set the
+# environment variable MODELS_DIR. The files may lie in subfolders of it (for example
+# <publisher>/<repository>/<file>): a file is named by its file name alone, and a file that is not
+# directly in the folder is searched for below it. The file name must be unique below the folder.
+models_dir: <folder that holds the model files>
+
+# Per model: its file and what differs from the settings above. Where the file comes from is the
+# `files` page of the model's entry in configs/models.yaml, or the `repository` here (on
+# huggingface.co) for an entry without one.
+models:
+  ternary-bonsai-2-27b:
+    repository: prism-ml/Ternary-Bonsai-2-27B-gguf
+    file: Ternary-Bonsai-2-27B-Q2_0.gguf
+  openai/gpt-oss-20b:
+    repository: lmstudio-community/gpt-oss-20b-GGUF
+    file: gpt-oss-20b-MXFP4.gguf
+    # the reasoning effort is sent with every request: `reasoning_effort` in configs/models.yaml
+  gemma-4-26b-a4b-it-qat:
+    file: gemma-4-26B-A4B-it-QAT-Q4_0.gguf
+  ministral-3-14b-reasoning-2512:
+    file: Ministral-3-14B-Reasoning-2512-Q4_K_M.gguf
+    context: 65536
+    # its earlier thoughts go back into the conversation: the loop's default, no server option
+  glm-4.7-flash:
+    file: GLM-4.7-Flash-IQ4_XS.gguf
+    patched: true
+  muse-glimmer-30b:
+    file: Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf
+    patched: true
+
+# Models whose entry in configs/models.yaml has `api: anthropic` are asked through the Messages API,
+# with no local server. The effort is in configs/models.yaml (`request.effort`).
+api:
+  anthropic:
+    key_env: ANTHROPIC_API_KEY     # the environment variable that holds the key
+    thinking: {type: adaptive, display: summarized}
+    cache_control: {type: ephemeral}
+    max_retries: 5                 # of the client, for a request the service did not take
+    prompt_limit: 131072           # tokens of a prompt: a round above it ends the run
+    seed: null                     # the service takes none: no seed is sent
+    # In everything that is sent, the local folder `local` is replaced by the name `sent_as`, and
+    # put back in what returns. `local` is the folder that holds the copies as the tools name them
+    # in their replies (null: nothing is replaced). The environment variable
+    # LOOP_PATH_ALIAS=<local folder>=<name> takes the place of both.
+    path_alias:
+      local: null
+      sent_as: /data/eo_study
+    # Words that must not leave the machine (a user name, for example). A request that still holds
+    # one of them is not sent and the batch stops. scripts/run_agents.sh adds the host name. The
+    # environment variable LOOP_PRIVATE_WORDS=<word>,<word> takes the place of the list.
+    private_words: []

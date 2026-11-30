@@ -1,0 +1,100 @@
+--- common/chat-auto-parser-generator.cpp
++++ common/chat-auto-parser-generator.cpp
+@@ -360,6 +360,8 @@
+     const auto & inputs      = ctx.inputs;
+ 
+     auto until_suffix = p.rule("until-suffix", p.until(arguments.value_suffix));
++    auto untyped_string = p.rule("untyped-arg-string",
++        p.ac(p.tool_arg_string_value(until_suffix) + p.tool_arg_close(p.literal(arguments.value_suffix)), arguments.value_suffix));
+ 
+     common_peg_parser tool_choice = p.choice();
+ 
+@@ -371,16 +373,40 @@
+         std::vector<common_peg_parser> required_parsers;
+         std::vector<common_peg_parser> optional_parsers;
+         foreach_parameter(func, [&](size_t param_index, const common_chat_schema_property & param, const common_chat_schema_document_ptr & doc) {
++            auto arg_value = p.eps();
++            // A parameter without a declared type, or one declared as a string or something else (a
++            // union): the grammar keeps the raw string rule, the parser first tries the JSON forms of
++            // the other types the declaration allows and reads the value as a string when none fits
++            // (as the Qwen3-Coder parser does). A parameter declared as a string only is not touched.
++            const auto types = param.schema->value_types();
++            std::vector<common_peg_parser> json_forms;
++            if (param.schema->kind() == common_chat_schema::KIND_ANY ||
++                (param.schema->may_be_string() && !types.is_only(common_chat_schema::TYPE_STRING))) {
++                if (types.has(common_chat_schema::TYPE_OBJECT))  { json_forms.push_back(p.json_object()); }
++                if (types.has(common_chat_schema::TYPE_ARRAY))   { json_forms.push_back(p.json_array()); }
++                if (types.has(common_chat_schema::TYPE_NUMBER) || types.has(common_chat_schema::TYPE_INTEGER)) { json_forms.push_back(p.json_number()); }
++                if (types.has(common_chat_schema::TYPE_BOOLEAN)) { json_forms.push_back(p.json_bool()); }
++                if (types.has(common_chat_schema::TYPE_NULL))    { json_forms.push_back(p.json_null()); }
++            }
++            if (!json_forms.empty()) {
++                auto json_value = json_forms[0];
++                for (size_t i = 1; i < json_forms.size(); i++) {
++                    json_value = json_value | json_forms[i];
++                }
++                arg_value = p.gbnf(p.atomic(p.tool_arg_json_value(json_value) + p.tool_arg_close(p.literal(arguments.value_suffix))) |
++                                   untyped_string, "untyped-arg-string");
++            } else if (param.schema->may_be_string()) {
++                arg_value = p.ac(p.tool_arg_string_value(until_suffix) +
++                                 p.tool_arg_close(p.literal(arguments.value_suffix)), arguments.value_suffix);
++            } else {
++                arg_value = p.tool_arg_json_value(p.schema(
++                                p.json(), "tool-" + std::to_string(tool_index) + "-arg-" + std::to_string(param_index) + "-schema", doc, *param.schema)) +
++                            p.tool_arg_close(p.literal(arguments.value_suffix));
++            }
+             auto arg =
+                 p.tool_arg(p.tool_arg_open(arguments.name_prefix + p.tool_arg_name(p.literal(param.name)) +
+                                            arguments.name_suffix) +
+-                           arguments.value_prefix +
+-                           (param.schema->may_be_string() ?
+-                                p.ac(p.tool_arg_string_value(until_suffix) +
+-                                    p.tool_arg_close(p.literal(arguments.value_suffix)), arguments.value_suffix) :
+-                                (p.tool_arg_json_value(p.schema(
+-                                    p.json(), "tool-" + std::to_string(tool_index) + "-arg-" + std::to_string(param_index) + "-schema", doc, *param.schema)) +
+-                                    p.tool_arg_close(p.literal(arguments.value_suffix)))));
++                           arguments.value_prefix + arg_value);
+ 
+             auto named_arg = p.rule("tool-" + std::to_string(tool_index) + "-arg-" + std::to_string(param_index), arg);
+             if (param.required) {
+--- common/parsers/muse-glimmer.cpp
++++ common/parsers/muse-glimmer.cpp
+@@ -80,6 +80,8 @@
+                 p.tool_arg_string_value(p.until("</atem:parameter>")) + p.tool_arg_close(p.literal("</atem:parameter>")),
+                 "</atem:parameter>");
+ 
++            auto untyped_string = p.rule("untyped-arg-string", string_value);
++
+             auto tool_choice = p.choice();
+             foreach_function(inputs.tools, [&](size_t tool_index, const json & tool) {
+                 const auto &      function = tool.at("function");
+@@ -88,7 +90,28 @@
+                 std::vector<common_peg_parser> arg_rules;
+                 foreach_parameter(function, [&](size_t param_index, const common_chat_schema_property & prop, const common_chat_schema_document_ptr & doc) {
+                     auto value_parser = p.eps();
+-                    if (prop.schema->may_be_string()) {
++                    // A parameter without a declared type, or one declared as a string or something else
++                    // (a union): the grammar keeps the raw string rule, the parser first tries the JSON
++                    // forms of the other types the declaration allows and reads the value as a string
++                    // when none fits (as Qwen3-Coder does). A string-only parameter is not touched.
++                    const auto types = prop.schema->value_types();
++                    std::vector<common_peg_parser> json_forms;
++                    if (prop.schema->kind() == common_chat_schema::KIND_ANY ||
++                        (prop.schema->may_be_string() && !types.is_only(common_chat_schema::TYPE_STRING))) {
++                        if (types.has(common_chat_schema::TYPE_OBJECT))  { json_forms.push_back(p.json_object()); }
++                        if (types.has(common_chat_schema::TYPE_ARRAY))   { json_forms.push_back(p.json_array()); }
++                        if (types.has(common_chat_schema::TYPE_NUMBER) || types.has(common_chat_schema::TYPE_INTEGER)) { json_forms.push_back(p.json_number()); }
++                        if (types.has(common_chat_schema::TYPE_BOOLEAN)) { json_forms.push_back(p.json_bool()); }
++                        if (types.has(common_chat_schema::TYPE_NULL))    { json_forms.push_back(p.json_null()); }
++                    }
++                    if (!json_forms.empty()) {
++                        auto json_value = json_forms[0];
++                        for (size_t i = 1; i < json_forms.size(); i++) {
++                            json_value = json_value | json_forms[i];
++                        }
++                        value_parser = p.gbnf(p.atomic(p.tool_arg_json_value(json_value) + p.tool_arg_close(p.literal("</atem:parameter>"))) |
++                                              untyped_string, "untyped-arg-string");
++                    } else if (prop.schema->may_be_string()) {
+                         value_parser = string_value;
+                     } else {
+                         value_parser = p.tool_arg_json_value(

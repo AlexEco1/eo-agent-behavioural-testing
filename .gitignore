@@ -1,0 +1,22 @@
+# work folders of the adapters: tool output and the copies of task inputs
+adapters/*/work
+# the benchmark downloads
+/data/
+# results of the replays of recorded chains
+adapters/*/runs/*.json
+# Python
+__pycache__/
+*.pyc
+.venv/
+# logs of scripts/run_agents.sh and scripts/judge_runs.sh
+run_logs/
+judge_logs/
+# flaws/copies.jsonl while it is written
+flaws/copies.tmp
+# Editor and operating system files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+# the transcripts are published as a dataset (see transcripts/README.md) and are placed here after download
+/transcripts/

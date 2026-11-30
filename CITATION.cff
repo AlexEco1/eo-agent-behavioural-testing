@@ -1,0 +1,18 @@
+# Citation metadata (https://citation-file-format.github.io/). The values in angle brackets are
+# placeholders to fill in before the repository is published.
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite the paper below."
+title: "A behavioural testing protocol for domain-aware reasoning in Earth observation agents"
+authors:
+  - family-names: "<family name>"
+    given-names: "<given name>"
+license: MIT
+repository-code: "https://github.com/AlexEco1/eo-agent-behavioural-testing"
+preferred-citation:
+  type: conference-paper
+  title: "A behavioural testing protocol for domain-aware reasoning in Earth observation agents"
+  authors:
+    - family-names: "<family name>"
+      given-names: "<given name>"
+  collection-title: "<conference proceedings title>"
+  year: "<year>"

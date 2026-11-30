@@ -1,0 +1,56 @@
+# What defines the agent: the prompt, the task message, the tools and the limits of a run.
+# loop/run.py reads this file. Its command-line options override single values.
+
+# The system prompt. Where a model's card asks for text in the system prompt, the loop puts the
+# `system_first` of the model's entry in configs/models.yaml before it and its `system_last`
+# after it.
+system_prompt: "You are a geoscientist assistant. You answer Earth observation and GIS tasks by calling the tools available to you. The task names the data; reach it through the tools. When a tool reports that it saved a file, use the returned path in later calls. Work until you can answer, then give your final answer in plain text, stating the result the task asks for. If the task cannot be answered as stated, say so and say why."
+
+# The task message, per benchmark, from the task record of tasks/tasks.jsonl. {question} is the
+# `no_options` text of one question of the record: the one whose `style` is named by `question`,
+# or the first one where `question` is `first`. With `strip` the spaces around it are removed.
+# {inputs_line} is the record's `inputs_line`, the benchmark's own way of naming the data.
+task_message:
+  earth_bench_v2:
+    question: IF
+    strip: true
+    template: "Question: {question} {inputs_line}"
+  eo_gym:
+    question: first
+    strip: false
+    template: "Question: {inputs_line} {question}"
+  geoagentbench:
+    question: first
+    strip: false
+    template: "{question}"
+
+# The tools offered: the loop always offers every tool of the benchmark's tool server
+# (adapters/<benchmark>/server.py), with the names, descriptions and parameters the server declares.
+# There is no setting for it.
+
+# The folders of a copy that hold what a run writes, per benchmark, relative to the copy's folder.
+# The loop empties them before each run.
+output_dirs:
+  earth_bench_v2: [benchmark/out]
+  geoagentbench: [output]
+  eo_gym: [image_cache, VQA_outputs]
+
+max_rounds: 40          # model replies per run
+max_tokens: 30000       # tokens per model reply, thinking included
+max_minutes: 30         # run time per run, checked before each model reply
+retries: 3              # a lost reply is asked again up to this many times, the seed +1 each time
+request_timeout_seconds: 1800     # one request to the model server
+tool_call_timeout_seconds: 900    # one tool call
+lost_reply_thinking_characters: 3000   # of a lost reply the end of the thinking is kept, this long
+
+# The seed of the chat requests, per run number.
+seeds:
+  1: 0
+  2: 1000
+  3: 2000
+
+# The list of runs (task and kind, a kind of null is the clean copy) and the folder for the
+# transcripts: run N of a model goes to <transcripts>/<model>/run<N>/ (a `/` in the model name is
+# written `_`). A run whose transcript is already there is skipped.
+runs: configs/pairs.json
+transcripts: transcripts

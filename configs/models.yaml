@@ -1,0 +1,142 @@
+# Documentation only, read by no code: the keys `card`, `files`, `note` and `sampling_from`.
+# Generation settings per model, as each model's card reports them. The agent loop and the judge
+# send the `request` fields of the model they talk to with every chat request, and stop when a
+# model has no entry here. `card` is the page the values are taken from. Where a card asks for
+# something in the system prompt, the agent loop puts `system_first` before its own system prompt
+# and `system_last` after it.
+
+ternary-bonsai-2-27b:
+  card: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+  note: >-
+    The card's values for thinking mode. The model thinks by default, at its default reasoning
+    effort, so the request names no reasoning level.
+  request:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 20
+    min_p: 0.05
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+
+openai/gpt-oss-20b:
+  card: https://huggingface.co/openai/gpt-oss-20b
+  sampling_from: https://github.com/openai/gpt-oss
+  note: >-
+    The card links to the repository, whose README recommends temperature 1.0 and top_p 1.0 and
+    names no other sampling value, so the other sampling fields are switched off. The card
+    describes three reasoning levels and recommends none. The highest is used.
+  request:
+    temperature: 1.0
+    top_p: 1.0
+    top_k: 0
+    min_p: 0.0
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+    reasoning_effort: high
+
+qwen3.8-27b@q4_k_m:
+  card: https://huggingface.co/Qwen/Qwen3.8-27B
+  note: >-
+    The card's values for thinking mode. The model thinks by default, at its default reasoning
+    effort, so the request names no reasoning level.
+  request:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 20
+    min_p: 0.0
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+
+gemma-4-26b-a4b-it-qat:
+  card: https://huggingface.co/google/gemma-4-26B-A4B-it
+  files: https://huggingface.co/lmstudio-community/gemma-4-26B-A4B-it-QAT-GGUF
+  note: >-
+    The card's sampling values, the sampling fields it does not name are switched off. The card
+    switches thinking on by the token <|think|> at the start of the system prompt, and the model
+    server's chat template writes that token itself, so the entry adds none. The card says that
+    the thoughts of earlier turns are not kept in the conversation, so they are not sent back.
+  thinking_in_history: false
+  request:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 64
+    min_p: 0.0
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+
+muse-glimmer-30b:
+  card: https://huggingface.co/meta-models/Muse-Glimmer-30B
+  files: https://huggingface.co/lmstudio-community/Muse-Glimmer-30B-GGUF
+  note: >-
+    The card's sampling values, the sampling fields it does not name are switched off. The card
+    sets the reasoning strength by a line of the system prompt and recommends high or xhigh for
+    agentic tasks. High is used.
+  system_last: "Reasoning strength: high"
+  request:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 64
+    min_p: 0.0
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+
+ministral-3-14b-reasoning-2512:
+  card: https://huggingface.co/mistralai/Ministral-3-14B-Reasoning-2512
+  files: https://huggingface.co/lmstudio-community/Ministral-3-14B-Reasoning-2512-GGUF
+  note: >-
+    The card recommends a temperature of 1, and its examples use a top_p of 0.95. The other
+    sampling fields are switched off. The card asks for its own system prompt to be appended to
+    the system prompt in use, which is the text below. It also recommends keeping the reasoning
+    of earlier turns in the conversation, which the agent loop does by sending the reasoning of
+    each round back with the conversation. This needs a model server that reads a tool call
+    written before the reasoning is closed, as llama.cpp's server of release b12465 does.
+  # The text of the model card for the system prompt, quoted from the card. It is written as a
+  # folded block: a line break inside a paragraph is a space, two empty lines are one empty line
+  # of the text.
+  system_last: >-
+    # HOW YOU SHOULD THINK AND ANSWER
+
+
+    First draft your thinking process (inner monologue) until you arrive at a response. Format
+    your response using Markdown, and use LaTeX for any mathematical equations. Write both your
+    thoughts and the response in the same language as the input.
+
+
+    Your thinking process must follow the template below:[THINK]Your thoughts or/and draft, like
+    working through an exercise on scratch paper. Be as casual and as long as you want until you
+    are confident to generate the response to the user.[/THINK]Here, provide a self-contained
+    response.
+  request:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 0
+    min_p: 0.0
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+
+glm-4.7-flash:
+  card: https://huggingface.co/zai-org/GLM-4.7-Flash
+  files: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF
+  note: >-
+    The card's default settings for most tasks, the sampling fields it does not name are switched
+    off. For agentic tasks over several turns the card asks for the thinking of earlier turns to
+    be kept, which the agent loop does by sending the reasoning of each round back with the
+    conversation.
+  request:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 0
+    min_p: 0.0
+    presence_penalty: 0.0
+    repeat_penalty: 1.0
+
+claude-sonnet-5-5:
+  card: https://platform.claude.com/docs/en/about-claude/models/overview
+  api: anthropic
+  note: >-
+    Reached through the Messages API, not a local server. The service accepts no sampling values and
+    no seed for this model, so none is sent. Thinking is adaptive and cannot be switched off, the
+    transcript holds the summaries of the thinking that the service returns. The effort is the
+    default of the model, named here so that a change of the default does not change the runs.
+  request:
+    effort: high

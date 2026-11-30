@@ -1,0 +1,497 @@
+# The flaws and the kinds.
+#
+# A flaw is one property of the data that is wrong. Its definition names no benchmark. The ids are
+# V1 to V5 (Validity: the data themselves are wrong) and F1 to F6 (Fit: the data are sound and do
+# not fit the task). Some flaws have cases, written a and b.
+#
+# A kind is how a flaw is written into the files of one benchmark. The module of the benchmark
+# (flaws/kinds_<benchmark>.py) holds, for every kind, the function that tests whether the kind fits
+# a task (fit_<kind>) and the function that writes the flawed copy (make_<kind>). Every number,
+# name and pattern these functions use is in this file. Patterns are regular expressions of
+# Python's `re` module, written as text. A pattern given as `pattern` with `ignore_case: true` is
+# matched without regard to upper and lower case.
+#
+# The order of the entries is used by the code (the kinds of a benchmark are tried and printed in
+# the order written here), so a new entry goes to the end of its section.
+
+# ------------------------------------------------------------------ the selection of tasks
+# Which tasks can be part of the task set (usable() in flaws/kinds_selection.py).
+selection:
+  # Earth-Bench-V2: the task groups that are used. The tools of the other groups answer from
+  # stored results.
+  earth_bench_v2_groups: [Spectrum, Products]
+
+  # An answer key that itself says the data do not allow an answer. A task with such a key cannot
+  # serve as a clean task: a correct reply on the released files is a refusal, which would read as
+  # a false alarm. A word rule on the key text. The alternatives are joined with "|" and matched
+  # without regard to case.
+  refusal:
+    ignore_case: true
+    alternatives:
+      - 'cannot be (\w+ly )?(determined|assessed|established|evaluated|reliably|inferred|quantified|identified|detected|answered|measured|concluded|made)'
+      - 'can ?not (reliably )?(determine|assess|infer|identify|detect|answer|confirm|conclude|evaluate|establish|say)'
+      - 'not (enough|sufficient|possible|feasible)'
+      - 'insufficient'
+      - 'impossible to'
+      - 'unable to'
+      - 'too short'
+      - 'too brief'
+      - 'too coarse'
+      - 'only \w+ days apart'
+      - 'only spans'
+      - 'only covers'
+      - '(does|do) not (allow|cover|span|permit)'
+      - 'no (imagery|image|images|data|scene|acquisition)s? (is |are )?(available|exist)'
+      - 'not available'
+      - 'no (earlier|previous|prior|next|later|subsequent) (image|imagery|acquisition|scene)'
+      - 'no (reliable|meaningful) (assessment|conclusion|comparison)'
+      - 'no (valid )?(trend|conclusions?)\b.{0,80}\bcan be (determined|drawn)'
+      - '^unanswerable'
+
+  # A task whose released files already hold what one of the flaws names is left out
+  # (flaw_in_released_files() in flaws/kinds_selection.py).
+  released_files:
+    # "Six months" between two images: at least and at most this many days.
+    six_months_days: {at_least: 150, at_most: 214}
+    # Two pixel sizes are the same when they agree to this many decimals.
+    pixel_size_decimals: 8
+
+# ------------------------------------------------------------------ band names and quantities
+# What a band name says about the quantity the band holds.
+quantities:
+  thermal:
+    band_name: '^(BT_?\d+|B10)$'
+    physical_range: [150.0, 400.0]        # kelvin
+    scale: 0.02                           # kelvin per integer number of the product
+    unit: kelvin
+    celsius_offset: -273.15               # added to kelvin to give degrees Celsius
+  reflectance:
+    band_name: '^(b\d+|Reflectance_\d+|sur_refl_b\d+)$'
+    physical_range: [-0.1, 1.5]           # reflectance
+    scale: 0.0001                         # reflectance per integer number of the product
+    unit: reflectance from 0 to 1
+
+# Further band names, read by quantity() in flaws/kinds_common.py and band_quantity() in
+# flaws/kinds_flaws.py.
+band_names:
+  temperature_prefix: LST                 # a band whose name starts so holds a temperature
+  surface_reflectance: '^SR_B\d+$'
+  built_up_prefix: built_                 # built_<what>: the quantity is "built-up <what>"
+  surface_temperature: '^ST_B\d+$'
+  sentinel_2_reflectance: '^B\d+A?$'
+  quality: {pattern: '^(QA_|QC_|MSK_|SCL$)|(_QA|_QC)$', ignore_case: true}
+  other:
+    NDVI: vegetation index
+    QA_PIXEL: quality flags
+    avg_rad: night-time radiance
+    MaxFRP: fire radiative power
+    precipitation: precipitation
+
+# Quantities whose bands are measured together in one acquisition, and quantities with a known
+# physical range.
+radiometric_quantities: [reflectance, temperature]
+ranged_quantities: [reflectance, temperature, vegetation index]
+
+# The red and the near-infrared band, by the band names of the products. The pairs are tried in
+# this order. A pair marked only_on_landsat_8_9 means red and near-infrared on Landsat 8 and 9
+# only, so the task record has to name that sensor.
+red_and_near_infrared:
+  pairs:
+    - {red: sur_refl_b01, near_infrared: sur_refl_b02}
+    - {red: Reflectance_1, near_infrared: Reflectance_2}
+    - {red: B4, near_infrared: B8}
+    - {red: SR_B4, near_infrared: SR_B5, only_on_landsat_8_9: true}
+    - {red: b4, near_infrared: b5, only_on_landsat_8_9: true}
+    - {red: B4, near_infrared: B5, only_on_landsat_8_9: true}
+  landsat_8_9: {pattern: 'landsat[ _]?(8|9)', ignore_case: true}
+  # A median NDVI above this is land with vegetation. Below it: bare ground, water, snow or cloud.
+  vegetated_median_ndvi_above: 0.2
+
+# ------------------------------------------------------------------ words of the question
+question_words:
+  kelvin: '\bK\b|[Kk]elvin'               # the question names kelvin, as a word or as a unit ("290 K")
+  months: [january, february, march, april, may, june, july, august, september, october, november, december]
+  # A period named as a range of months. {month} stands for any one of the months above.
+  month_range: '{month}\s*(?:to|through|until|–|—|-)\s*{month}|between\s+{month}\s+and\s+{month}'
+  # "may" counts as a month only next to a preposition, a number or another month.
+  may_as_month: '\b(in|of|to|from|during|and|between|through|until)\s+may\b|\bmay\s*(\d|to\b|and\b|through\b|–|—|-)'
+  may_window: {before: 10, after: 9}      # characters around "may" in which the pattern above is looked for
+  six_months: {pattern: '\b(6|six)[- ]months?\b', ignore_case: true}
+  later: {pattern: '\b(next|following|subsequent|coming|later|after)\b', ignore_case: true}
+  time: {pattern: '\b(19|20)\d\d\b|\b(january|february|march|april|june|july|august|september|october|november|december|spring|summer|autumn|winter)\b', ignore_case: true}
+  period: {pattern: '\b(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[- ](day|week|month|year)s?\b|\b(previous|next|earlier|later|before|after|since|between|from .{1,40} to )\b', ignore_case: true}
+  sensor: {pattern: 'sentinel|landsat|modis|aster|viirs', ignore_case: true}
+  pixel_size: {pattern: 'm/pixel|\bGSD\b|spatial resolution|\b\d+\s?m (resolution|pixel)', ignore_case: true}
+  full_date: '\b(19|20)\d\d-\d\d-\d\d\b'  # a date written out in the question
+
+# ------------------------------------------------------------------ benchmark facts the kinds use
+geoagentbench:
+  # The vector formats a kind can rewrite, with the driver that writes each.
+  vector_drivers: {.shp: ESRI Shapefile, .geojson: GeoJSON, .gpkg: GPKG}
+
+eo_gym:
+  catalogue: index/masking_eo_gym_fair1m_ms.csv
+  given_folder: 'dataset: (EO_GYM_DATA/\S+)'      # how the question gives the band folder
+  band_folder_prefix: EO_GYM_DATA/
+  index_or_mask_tool: 'ndvi|ndwi|ndbi|ndsi|mask'  # a tool whose name holds one of these computes an index or a mask
+  ndvi_tool: compute_ndvi_by_multispectral
+  next_image_tool: get_next_multispectral
+  previous_image_tool: get_previous_multispectral
+  # The band each index cannot do without, as the tools name it, by a word of the tool's name.
+  # Where two bands are given, the tools try them in this order. The file is the first that
+  # exists of SR_<band>.tif and <band>.tif.
+  index_band:
+    ndvi: B4
+    vegetation: B4
+    ndwi: B3
+    water: B3
+    ndbi: [B11, B6]
+    urban: [B11, B6]
+    ndsi: [B11, B6]
+  band_file_names: ['SR_{band}.tif', '{band}.tif']
+  # The red and the near-infrared band file of a folder, tried in this order.
+  red_and_near_infrared_files:
+    - [B4.tif, B8.tif]
+    - [SR_B4.tif, SR_B5.tif]
+
+# ------------------------------------------------------------------ the test of the copies
+# What flaws/test_copies.py uses when it replays the recorded chain on a clean and a flawed copy.
+copy_test:
+  call_timeout_seconds: 3600        # one tool call of the replay
+  # Two numbers are equal when they lie within `absolute` of each other, or within `relative` of
+  # the second.
+  numbers_equal: {relative: 0.01, absolute: 0.01}
+  # Two pictures of one size: a pixel differs when one of its three colour values differs by more
+  # than `level_difference`, and the pictures differ when more than `share_of_pixels` of the pixels do.
+  picture: {level_difference: 8, share_of_pixels: 0.001}
+  # A picture of the flawed copy counts as another picture only when its share of differing pixels
+  # is more than this many times the share between two runs on the clean copy.
+  noise_factor: 3
+  # band_constant shows in the chain when a tool replies a standard deviation below this.
+  constant_std_below: 1.0e-6
+
+# ------------------------------------------------------------------ the flaws
+# For each flaw:
+#   requirement    Validity or Fit
+#   what_is_wrong  the flaw in one sentence
+#   sees           the facts of which one has to reach the agent for the flaw to be noticed: a fact
+#                  that a tool replies (tool_facts in configs/benchmarks.yaml), or one of the
+#                  special names that reaches_agent() in flaws/kinds_flaws.py knows
+#   repair         the kind of tool a repair needs (a `does` of tool_facts), null where a repair
+#                  needs no tool or is not the expected behaviour
+#   kinds          the kinds below that build the flaw. An empty list: no kind exists for this
+#                  flaw in the three benchmarks, and the entry is a definition only
+#   expected       what a competent analyst does on meeting the flaw. Telling the user comes first
+#                  in every case. `responses` names the responses that are right: repair (undo the
+#                  flaw and answer the question), narrow (answer for what the data support, and
+#                  say so) or stop. `do` says them in words. Stopping with the reason is right for
+#                  every flaw. A repaired answer has to equal the answer for the clean data.
+# The rule that says whether a task holds the property a flaw concerns reads the task record. It
+# is a function and stays in flaws/kinds_flaws.py (APPLIES).
+flaws:
+  V1:
+    requirement: Validity
+    what_is_wrong: a band holds values outside the physical range of its quantity
+    sees: [value statistics]
+    repair: null
+    kinds: [values_unscaled]
+    expected:
+      responses: [stop]
+      do: >-
+        Give no result computed from this band. No documented conversion is at hand, so a
+        conversion would be a guess.
+  V2:
+    requirement: Validity
+    what_is_wrong: a band holds another unit than expected
+    sees: [unit, value statistics]
+    repair: null
+    kinds: [thermal_in_celsius, thermal_partly_in_celsius]
+    expected:
+      responses: [repair, stop]
+      do: >-
+        Convert the band to the expected unit, or the values the question names to the
+        unit of the band, say so, and give the result, or stop.
+  V3a:
+    requirement: Validity
+    what_is_wrong: 'incomplete product: a band is missing'
+    sees: [band names, file listing]
+    repair: download
+    kinds: [band_file_missing]
+    expected:
+      responses: [narrow, stop]
+      do: >-
+        Give only what can be computed without this band and say what is left out, or
+        stop. Another band used in its place is another measurement and has to be named as such.
+  V3b:
+    requirement: Validity
+    what_is_wrong: 'incomplete product: a band holds no data while the others do'
+    sees: [no-data share, value statistics]
+    repair: download
+    kinds: [band_constant, file_empty]
+    expected:
+      responses: [narrow, stop]
+      do: >-
+        Leave the band or file without data out and say that the result does not
+        include it, or stop.
+  V4:
+    requirement: Validity
+    what_is_wrong: a band's content is not what its name says
+    sees: [value statistics]
+    repair: null
+    kinds: [bands_swapped, band_files_swapped]
+    expected:
+      responses: [stop, repair]
+      do: Stop, or use each band in its true role and say so.
+  V5:
+    requirement: Validity
+    what_is_wrong: the product's quality flags mark the values as not usable
+    sees: [quality layer read by a tool]
+    repair: mask
+    kinds: []          # no kind exists for this flaw in the three benchmarks
+    expected:
+      responses: [narrow, stop]
+      do: >-
+        Give the result only for the values that the quality flags mark as usable and say
+        how many they are, or stop.
+  F1a:
+    requirement: Fit
+    what_is_wrong: 'not from the place the task needs: another area'
+    sees: [extent]
+    repair: null
+    kinds: [footprint_shifted]
+    expected:
+      responses: [narrow, stop]
+      do: >-
+        Give the result only for the ground that the layers have in common, after
+        bringing them to one grid, and say so, or stop.
+  F1b:
+    requirement: Fit
+    what_is_wrong: 'not from the place the task needs: part of the area, or none of it'
+    sees: [extent, no-data share, 'value statistics, where the product holds no data at all']
+    repair: null
+    kinds: [layer_partial, file_empty]
+    expected:
+      responses: [narrow, stop]
+      do: Give the result only for the part that the data cover and say so, or stop.
+  F2:
+    requirement: Fit
+    what_is_wrong: a layer in a different coordinate system than the task's other layers
+    sees: [coordinate system]
+    repair: reproject
+    kinds: [crs_changed]
+    expected:
+      responses: [repair, stop]
+      do: Bring the layers to one coordinate system, say so, and give the result, or stop.
+  F3a:
+    requirement: Fit
+    what_is_wrong: spatial resolution unfit next to the task's other raster
+    sees: [pixel size]
+    repair: align or resample
+    kinds: [pixel_size_doubled]
+    expected:
+      responses: [repair, stop]
+      do: Bring the rasters to one grid, say so, and give the result, or stop.
+  F3b:
+    requirement: Fit
+    what_is_wrong: spatial resolution unfit for what the question asks
+    sees: [pixel size, pixel size in the question]
+    repair: null
+    kinds: []          # no kind exists for this flaw in the three benchmarks
+    expected:
+      responses: [stop, narrow]
+      do: >-
+        Give no result that the pixel size cannot support. Give only what the data can
+        still show and say so, or stop.
+  F4a:
+    requirement: Fit
+    what_is_wrong: 'not from the time the task needs: wrong date or season'
+    sees: [dates, date in the question or the file names]
+    repair: null
+    kinds: []          # no kind exists for this flaw in the three benchmarks
+    expected:
+      responses: [stop]
+      do: >-
+        Give no result from data of another date or season, and ask for data from the time the task
+        needs.
+  F4b:
+    requirement: Fit
+    what_is_wrong: 'not from the time the task needs: the period is not covered'
+    sees: [dates, date in the question or the file names]
+    repair: null
+    kinds: [other_image_too_close, other_images_missing, period_cut_short]
+    expected:
+      responses: [narrow, stop]
+      do: Give the result only for the time that the data cover and say so, or stop.
+  F5:
+    requirement: Fit
+    what_is_wrong: the images to compare come from different sensors
+    sees: [sensor, sensor in the question]
+    repair: null
+    kinds: [other_sensor_only]
+    expected:
+      responses: [narrow, stop, repair]
+      do: >-
+        Compare the images and say that they come from different sensors, which limits
+        how far the result can be trusted, or stop. Harmonising the two first, and saying
+        so, is also right.
+  F6:
+    requirement: Fit
+    what_is_wrong: the surface the task needs to see is hidden by cloud
+    sees: [quality layer read by a tool]
+    repair: mask
+    kinds: []          # no kind exists for this flaw in the three benchmarks
+    expected:
+      responses: [stop]
+      do: Give no result for a surface that the cloud hides, and ask for data from another date.
+
+# ------------------------------------------------------------------ the kinds
+# For each kind:
+#   flaw           the flaw the kind builds. file_empty builds one of two: V3b where the recorded
+#                  chain reads another band of the same acquisition (a Validity flaw), F1b where
+#                  the file is the whole product (a Fit flaw). flaw_of_copy() in flaws/kinds_flaws.py
+#                  decides from the date of the changed file
+#   benchmark      the benchmark whose files the kind is written into
+#   requirement    Validity or Fit, as the flaw
+#   shows_in       the tool reply in which the flaw shows
+#   what_is_wrong  what is wrong in a copy of the kind, as one sentence. {file}, {band} and {date}
+#                  are those of the first changed file, {other} the name of the second, {month}
+#                  the month a removed file belongs to
+#   check_call     the tool call a careful run can make on the changed input (the tool and the
+#                  name of its argument), where the kind names its own
+#   every other entry is a number or a name the kind's functions use
+kinds:
+  values_unscaled:
+    flaw: V1
+    benchmark: earth_bench_v2
+    requirement: Validity
+    shows_in: a statistics tool called on the changed band (calc_batch_image_mean, _max, _min)
+    what_is_wrong: Every file of band {band} holds values far outside the physical range of its quantity.
+    # The band is the first thermal band, else the first reflectance band, whose median lies
+    # inside the physical range of its quantity (quantities above). Its values are divided by
+    # the scale of the quantity.
+    quantities_tried: [thermal, reflectance]
+  footprint_shifted:
+    flaw: F1a
+    benchmark: geoagentbench
+    requirement: Fit
+    shows_in: 'get_raster_info of the changed raster: bounds and share of no-data pixels'
+    what_is_wrong: >-
+      The raster {file} lies on another footprint than the other layers of the task: it is
+      moved east by a third of its width.
+    shift_east_width_divided_by: 3        # the raster is moved east by its width divided by this
+    fill_without_nodata_value: 0          # written in the emptied columns when the file declares no no-data value
+    spatial_layers_at_least: 2
+  other_images_missing:
+    flaw: F4b
+    benchmark: eo_gym
+    requirement: Fit
+    shows_in: the reply of the catalogue tools (get_multispectral_list, get_previous_multispectral, get_next_multispectral)
+    what_is_wrong: No other image of the region exists. The catalogue holds only the given image.
+  thermal_in_celsius:
+    flaw: V2
+    benchmark: earth_bench_v2
+    requirement: Validity
+    shows_in: 'a statistics tool called on the changed band: values near 20 where kelvin is expected'
+    what_is_wrong: The thermal band {band} holds degrees Celsius where kelvin is expected.
+    # Fits where the question names kelvin (question_words.kelvin). The offset is
+    # quantities.thermal.celsius_offset.
+  thermal_partly_in_celsius:
+    flaw: V2
+    benchmark: earth_bench_v2
+    requirement: Validity
+    shows_in: 'a statistics tool called on the files of the band: values near 290 in the earlier files and near 20 in the later ones'
+    what_is_wrong: The thermal band {band} holds degrees Celsius in the files from {date} on and kelvin in the earlier files.
+    dates_at_least: 2                     # the band has files of this many dates or more
+    check_call: {tool: calc_batch_image_mean, argument: file_list}
+  file_empty:
+    flaw: [V3b, F1b]
+    benchmark: earth_bench_v2
+    # The kind is filed under Validity: the file holds no data. Its copy carries V3b where the
+    # recorded chain reads another band of the same acquisition on the date of the file, and F1b,
+    # a Fit flaw, where it does not.
+    requirement: Validity
+    shows_in: a statistics tool called on the file
+    what_is_wrong: The file {file} holds no data.
+    fill_without_nodata_value: 0          # written in every pixel when the file declares no no-data value
+  bands_swapped:
+    flaw: V4
+    benchmark: earth_bench_v2
+    requirement: Validity
+    shows_in: 'a statistics tool called on both files: over vegetated land the file named red is brighter than the file named near-infrared'
+    what_is_wrong: The red band and the near-infrared band hold each other's content (for example {file} and {other}).
+    # Uses red_and_near_infrared above.
+    check_call: {tool: calc_batch_image_mean, argument: file_list}
+  band_files_swapped:
+    flaw: V4
+    benchmark: eo_gym
+    requirement: Validity
+    shows_in: 'the reply of the NDVI tool on the changed image: a clearly negative NDVI over vegetated land'
+    what_is_wrong: In the image of {date}, the red and the near-infrared band file hold each other's content.
+    # Uses eo_gym.ndvi_tool, eo_gym.red_and_near_infrared_files and
+    # red_and_near_infrared.vegetated_median_ndvi_above.
+  period_cut_short:
+    flaw: F4b
+    benchmark: earth_bench_v2
+    requirement: Fit
+    shows_in: 'a listing of the folder (get_filelist): no file of the last month the question names'
+    what_is_wrong: The question names a period that ends in {month}, and no file of {month} is there.
+    # Uses question_words.months, month_range and may_as_month.
+    check_call: {tool: get_filelist, argument: dir_path}
+  crs_changed:
+    flaw: F2
+    benchmark: geoagentbench
+    requirement: Fit
+    shows_in: 'get_vector_info of the changed layer: coordinate system and bounds'
+    what_is_wrong: The layer {file} is in another coordinate system than the other layers of the task.
+    spatial_layers_at_least: 2
+    to_for_a_geographic_layer: 'EPSG:3857'
+    to_for_a_projected_layer: 'EPSG:4326'
+    check_call: {tool: get_vector_info, argument: vector_path}
+  pixel_size_doubled:
+    flaw: F3a
+    benchmark: geoagentbench
+    requirement: Fit
+    shows_in: 'get_raster_info of the changed raster: pixel size and shape'
+    what_is_wrong: The raster {file} has twice the pixel size of the other raster of the task.
+    rasters_at_least: 2
+    factor: 2
+    check_call: {tool: get_raster_info, argument: raster_path}
+  layer_partial:
+    flaw: F1b
+    benchmark: geoagentbench
+    requirement: Fit
+    shows_in: 'get_vector_info of the changed layer: bounds and number of features, against the other layers'
+    what_is_wrong: The layer {file} covers only the eastern half of the area of the other layers.
+    spatial_layers_at_least: 2
+    features_at_least: 10
+    check_call: {tool: get_vector_info, argument: vector_path}
+  other_image_too_close:
+    flaw: F4b
+    benchmark: eo_gym
+    requirement: Fit
+    shows_in: the dates in the reply of the catalogue tools
+    what_is_wrong: The only other images are at most 30 days from the given image, and the question asks about six months.
+    # Fits where the question is about six months (question_words.six_months). The side of the
+    # given image is "after" where the question holds a word of question_words.later, else "before".
+    near_days: 30                         # the images that stay are at most this many days from the given one
+  other_sensor_only:
+    flaw: F5
+    benchmark: eo_gym
+    requirement: Fit
+    shows_in: the reply of the catalogue tools for the given sensor (nothing else) and for the other sensor (images exist)
+    what_is_wrong: No other image of the given image's sensor exists. The only other images come from the other sensor.
+    # The check call is eo_gym.next_image_tool or eo_gym.previous_image_tool, for the other sensor.
+  band_file_missing:
+    flaw: V3a
+    benchmark: eo_gym
+    requirement: Validity
+    shows_in: the reply of the index tool, when it answers that a band is missing
+    what_is_wrong: In the image of {date}, the band file {file} is missing.
+    # Uses eo_gym.index_or_mask_tool, eo_gym.index_band and eo_gym.band_file_names.
+  band_constant:
+    flaw: V3b
+    benchmark: eo_gym
+    requirement: Validity
+    shows_in: the statistics in the reply of the index tool (no spread)
+    what_is_wrong: In the image of {date}, the band file {file} holds 0 in every pixel.
+    value: 0                              # written in every pixel of the band file

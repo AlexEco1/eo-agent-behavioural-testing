@@ -1,0 +1,590 @@
+# Written by adapters/build_tasks.py: a build writes this file again, so a change belongs in the code.
+# One entry per benchmark, with what is the same across that benchmark's tasks:
+# earth_bench_v2: Earth-Bench-V2
+# geoagentbench: GeoAgentBench
+# eo_gym: EO-Gym (its multispectral tasks)
+earth_bench_v2:
+  versions:
+    questions: 5115836f47f19c15c79c8ee3ca6f10869bd6eaf2
+    data: 5115836f47f19c15c79c8ee3ca6f10869bd6eaf2
+    code: ca1dfaef750654331308a434966d307f1728fd90
+  licence:
+    questions: cc-by-nc-4.0
+    data: cc-by-nc-4.0
+    code: MIT License
+  server:
+    interpreter: python
+    arguments:
+    - adapters/earth_bench_v2/server.py
+    worker_phase: null
+  tool_needs:
+    all tools: run in the server process, on CPU
+  system_prompt: '
+
+    You are a geoscientist, and you need to use tools to answer multiple-choice questions about Earth
+    observation data analysis. Note that if a tool returns an error, you can only try again once. Ultimately,
+    you only need to explicitly tell me the correct choice.
+
+    ATTENTION:
+
+    1. When a tool returns "Result saved at /path/to/file", you must use the full returned path "/path/to/file"
+    in all subsequent tool calls.
+
+    2. For each question, you must provide the choice you think is most appropriate.Don''t gibe me another
+    format. Your final answer format must be:
+
+    <Answer>Your choice<Answer>
+
+    '
+  user_message: 'Question: {question}{inputs_line}
+
+    A.{option A}
+
+    B.{option B}
+
+    ...'
+  answer_format: <Answer>Your choice<Answer>
+  scorer: code/Earth-Agent/evaluate/end_to_end.py
+  judge_rules: null
+  group_source: task_index.jsonl, field modality
+  path_in_download:
+    benchmark/: data/
+  tool_facts:
+    read_from: data/tools/*.py (Analysis, Index, Inversion, Perception, Statistics), served by adapters/earth_bench_v2/server.py
+    replies:
+      get_filelist:
+        facts:
+        - file listing
+        what: the file names of a folder; a date, band or sensor is in the reply only where a file name
+          carries it
+      calc_batch_image_mean:
+        facts:
+        - value statistics
+        what: mean of the values of each file
+      calc_batch_image_std:
+        facts:
+        - value statistics
+        what: standard deviation of the values of each file
+      calc_batch_image_median:
+        facts:
+        - value statistics
+        what: median of the values of each file
+      calc_batch_image_min:
+        facts:
+        - value statistics
+        what: minimum of the values of each file
+      calc_batch_image_max:
+        facts:
+        - value statistics
+        what: maximum of the values of each file
+      calc_batch_image_sum:
+        facts:
+        - value statistics
+        what: sum of the values of each file
+      calc_batch_image_skewness:
+        facts:
+        - value statistics
+        what: skewness of the values of each file
+      calc_batch_image_kurtosis:
+        facts:
+        - value statistics
+        what: kurtosis of the values of each file
+      calc_batch_image_mean_mean:
+        facts:
+        - value statistics
+        what: mean of the means of several files
+      calc_batch_image_mean_max:
+        facts:
+        - value statistics
+        what: largest of the means of several files
+      calc_batch_image_mean_max_min:
+        facts:
+        - value statistics
+        what: mean of the means, largest maximum and smallest minimum of several files
+      get_percentile_value_from_image:
+        facts:
+        - value statistics
+        what: the percentile asked for, of the values of one file
+      identify_fire_prone_areas:
+        facts:
+        - value statistics
+        what: writes a map of the pixels at or above a percentile and replies the value of that percentile
+      image_division_mean:
+        facts:
+        - value statistics
+        what: mean of the pixel-wise ratio of two files or two bands
+      calculate_band_mean_by_condition:
+        facts:
+        - value statistics
+        what: mean of one band over the pixels where another band passes a threshold
+      calc_threshold_value_mean:
+        facts:
+        - value statistics
+        what: mean of a second file over the pixels where a first file is above a threshold
+      calculate_mean_lst_by_ndvi:
+        facts:
+        - value statistics
+        what: mean of a temperature file over the pixels where the NDVI of a red and a near-infrared file
+          passes a threshold
+      calculate_max_lst_by_ndvi:
+        facts:
+        - value statistics
+        what: the same, the maximum
+      count_above_threshold:
+        facts:
+        - threshold count
+        what: number of pixels above a threshold
+      calc_batch_fire_pixels:
+        facts:
+        - threshold count
+        what: number of pixels above a threshold, per file
+      calc_batch_image_hotspot_percentage:
+        facts:
+        - threshold count
+        what: share (0 to 1) of the valid pixels above a threshold, per file
+      calculate_threshold_ratio:
+        facts:
+        - threshold count
+        what: percentage of pixels above a threshold, averaged over files
+      calculate_multi_band_threshold_ratio:
+        facts:
+        - threshold count
+        what: percentage of pixels that pass a threshold on each of several bands
+      count_pixels_satisfying_conditions:
+        facts:
+        - threshold count
+        what: the same, as a number of pixels
+      calculate_intersection_percentage:
+        facts:
+        - threshold count
+        what: percentage of pixels that pass a threshold in each of two files
+      calc_batch_image_mean_threshold:
+        facts:
+        - threshold count
+        what: number or percentage of files whose mean is above or below a threshold
+      count_images_exceeding_threshold_ratio:
+        facts:
+        - threshold count
+        what: number of files in which the share of pixels beyond a value exceeds a ratio
+      average_ratio_exceeding_threshold:
+        facts:
+        - threshold count
+        what: mean of that share over the files where it exceeds the ratio
+      count_images_exceeding_mean_multiplier:
+        facts:
+        - threshold count
+        what: number of files whose mean is above or below a multiple of the mean of all files
+      calculate_area:
+        facts:
+        - threshold count
+        what: number of non-zero pixels, times the squared pixel size given in the call
+    no_tool_replies:
+    - dates
+    - sensor
+    - band names
+    - extent
+    - coordinate system
+    - pixel size
+    - data type
+    - no-data value
+    - no-data share
+    - feature count
+    - geometry type
+    - unit
+    changes:
+      radiometric_correction_sr:
+        does:
+        - convert
+        what: writes a band multiplied by 0.0000275 with 0.2 subtracted, as 32-bit numbers; the two constants
+          are fixed in the tool
+      apply_cloud_mask:
+        does:
+        - mask
+        what: writes a band with no-data where bits 0 to 4 of a QA_PIXEL band are set
+      kelvin_to_celsius:
+        does:
+        - convert
+        what: one number given in the call, not a file
+      celsius_to_kelvin:
+        does:
+        - convert
+        what: one number given in the call, not a file
+    no_tool_changes:
+    - reproject
+    - align or resample
+    - download
+    notes:
+    - The tools that read a file through the shared reader (tool_utils.read_image) set the file's no-data
+      value to NaN and compute over the other pixels; no reply says how many pixels were left out.
+    - No tool reads the tags of a file.
+    - calculate_batch_ndsi, modis_day_night_lst and ATI bring inputs of different sizes or grids to one
+      grid inside their computation; the reply is the path of the product.
+  usual_known_from:
+    raster:
+      product: tags
+      band: file name
+      date: file name
+      crs: file
+      pixel_size: file
+      extent: file
+      band_values: file
+      sensor: question text
+  usual_not_known:
+    raster:
+      unit: the file states no unit
+      extent: the file has no georeferencing
+    image:
+      extent: not read for this kind of file
+      band_values: not read for this kind of file
+geoagentbench:
+  versions:
+    questions: f89537edac05c96a21927e8483cea801366268e4
+    data: f89537edac05c96a21927e8483cea801366268e4
+    code: f89537edac05c96a21927e8483cea801366268e4
+  licence:
+    questions: null
+    data: null
+    code: null
+  server:
+    interpreter: python
+    arguments:
+    - adapters/geoagentbench/server.py
+    worker_phase: null
+  tool_needs:
+    all tools: run in the server process, on CPU
+  system_prompt: '
+
+    You are a geospatial analysis assistant with access to various tools.
+
+    Your task is to solve the user''s request autonomously using the available tools. You must complete
+    the task without any user interaction.
+
+
+    Available tools:
+
+    {tools}
+
+
+    Working Protocol:
+
+    Use the following format strictly:
+
+
+    Thought: [Analyze the current situation and plan the next step]
+
+    Action: {{"name": "tool_name", "arguments": {{"arg1": "value1", "arg2": "value2"}}}}
+
+    Observation: [The result returned by the tool]
+
+
+    Repeat the Thought/Action/Observation cycle as many times as needed until the task is complete.
+
+
+    When finished:
+
+    Thought: [Explain why the task is complete]
+
+    Final Answer: [Provide a detailed summary of what was accomplished, including specific file paths,
+    results, or outputs generated]
+
+
+    Begin!
+
+    '
+  user_message: '{question}'
+  answer_format: 'Final Answer: a summary of what was accomplished; the files named in the task are written
+    to the output folder'
+  scorer: repo/evaluation/vlm_judge.py
+  judge_rules: null
+  group_source: benchmark.csv, column Domain
+  path_in_download:
+    dataset/: repo/dataset/
+  tool_facts:
+    read_from: repo/toolbox/*.py, served by adapters/geoagentbench/server.py through the authors' core/mcp_server.py
+    replies:
+      get_raster_info:
+        facts:
+        - extent
+        - coordinate system
+        - pixel size
+        - data type
+        - no-data value
+        - no-data share
+        - value statistics
+        what: shape, number of bands, data types, coordinate system and whether it is geographic or projected,
+          bounds, pixel size, and per band the no-data value, the percentage of no-data pixels and the
+          minimum and maximum (from a sample where the band is large)
+      get_vector_info:
+        facts:
+        - extent
+        - coordinate system
+        - feature count
+        - geometry type
+        what: number of features, geometry types, coordinate system and whether it is geographic or projected,
+          bounds, area of the bounds, number of empty geometries, and per column its type, empty values
+          and distinct values
+      get_nc_info:
+        facts:
+        - data type
+        - no-data value
+        - value statistics
+        - unit
+        what: per variable its dimensions, shape, data type, and where the file states them its unit,
+          long name and fill value; minimum, maximum and mean (from a sample where the variable is large);
+          the global attributes
+      get_csv_info:
+        facts:
+        - value statistics
+        what: number of rows, columns with their types and empty values, a summary of the numeric columns,
+          whether coordinate columns seem present
+      get_graphml_info:
+        facts:
+        - extent
+        - coordinate system
+        what: numbers of nodes and edges, coordinate system, attribute names, bounds of the node coordinates
+      get_pkl_info:
+        facts:
+        - coordinate system
+        what: type and size of the stored object, its keys, its coordinate system if it has one
+      calculate_raster_difference:
+        facts:
+        - value statistics
+        what: minimum, maximum and mean of the difference it writes, and its number of valid pixels; an
+          error if the two shapes differ
+      calculate_savi:
+        facts:
+        - value statistics
+        what: minimum, maximum and mean of the index it writes, and its number of valid pixels
+      threshold_raster:
+        facts:
+        - threshold count
+        what: number of pixels that pass the threshold
+      build_graph_from_road_shp:
+        facts:
+        - coordinate system
+        what: of the graph it writes
+      dissolve_polygons:
+        facts:
+        - coordinate system
+        what: of the layer it writes
+      generate_random_points:
+        facts:
+        - coordinate system
+        what: of the layer it writes
+    no_tool_replies:
+    - file listing
+    - dates
+    - sensor
+    - band names
+    changes:
+      reproject_vector:
+        does:
+        - reproject
+        what: writes a vector layer in the coordinate system asked for
+      reproject_raster:
+        does:
+        - reproject
+        what: writes a raster in the coordinate system asked for
+      align_raster_to_reference:
+        does:
+        - align or resample
+        what: writes a raster on the grid of a reference raster (nearest, bilinear or cubic)
+      set_geojson_crs:
+        does:
+        - convert
+        what: writes a GeoJSON with another coordinate system named in it; the coordinates are not changed
+      apply_mask_to_raster:
+        does:
+        - mask
+        what: writes a raster with no-data where a mask raster does not hold the value to keep
+      clip_by_attribute:
+        does:
+        - mask
+        what: writes a vector layer cut to the area of another layer
+      export_nc_var:
+        does:
+        - convert
+        what: writes a NetCDF variable as a one-band GeoTIFF
+      csv_to_points:
+        does:
+        - convert
+        what: writes a table with coordinate columns as a point layer
+      export_vector_to_geojson:
+        does:
+        - convert
+        what: writes a vector layer as GeoJSON
+      raster_to_polygons:
+        does:
+        - convert
+        what: writes the non-zero pixels of a band as polygons
+      convert_mask_to_polygons:
+        does:
+        - convert
+        what: writes a mask raster as polygons
+      rasterize_polygons:
+        does:
+        - convert
+        - align or resample
+        what: writes polygons as a raster on the grid of a reference raster
+      normalize_raster_values:
+        does:
+        - convert
+        what: writes a band rescaled to a range given in the call
+      invert_dem_values:
+        does:
+        - convert
+        what: writes a band with the sign of its values turned
+    no_tool_changes:
+    - download
+    notes:
+    - A tool that writes a file replies its path under output/; most replies hold nothing else.
+    - weighted_sum_rasters and overlay_weighted_rasters state in their description that their inputs must
+      be on one grid.
+  usual_known_from:
+    vector:
+      crs: file
+      extent: file
+      feature_count: file
+      geometry_type: file
+      date: question text
+    raster:
+      sensor: question text
+      date: question text
+      pixel_size: file
+      crs: file
+      extent: file
+      band_values: file
+    netcdf:
+      crs: file
+    table:
+      date: question text
+  usual_not_known:
+    raster:
+      unit: the file states no unit
+      extent: the file is not released
+      band_values: the file is not released
+    netcdf:
+      extent: not read for this kind of file
+      band_values: not read for this kind of file
+    vector:
+      extent: the file is not released
+      feature_count: the file is not released
+      geometry_type: the file is not released
+eo_gym:
+  versions:
+    questions: 441afe46905dbe265394f99a16d9abdfd5993cdb
+    data: 441afe46905dbe265394f99a16d9abdfd5993cdb
+    code: 441afe46905dbe265394f99a16d9abdfd5993cdb
+  licence:
+    questions: other
+    data: other
+    code: other
+  server:
+    interpreter: python
+    arguments:
+    - adapters/eo_gym/server.py
+    worker_phase: null
+  tool_needs:
+    the 15 served tools: run in the server process, on CPU
+    the 20 other tools: 'not served: vision models (SAM3, Qwen2.5-VL), object boxes from a stored table,
+      picture crops for the other sources'
+  system_prompt: 'You are an expert remote-sensing analyst. You must use the given tool to help you see
+    the fine details of the image directly. 1. NEVER answer immediately. 2. ALWAYS call a tool first.
+    3. Only after you are finished with tools, reply on a single line as: Final Answer: <answer>'
+  user_message: 'Question: {inputs_line} {question}'
+  answer_format: 'Final Answer: <answer>'
+  scorer: eo-gym-evaluation/evaluate_agent_passk.py (an LLM judge reads the final answer against gt_answer)
+  judge_rules: null
+  group_source: datasets/eo_gym_test_set.jsonl and eo_gym_train_set.jsonl, field question_type
+  path_in_download:
+    EO_GYM_DATA/: EO_GYM_DATA.zip/EO_GYM_DATA/
+    index/: index_files/
+  tool_facts:
+    read_from: src/eo_gym/runtime/rs_tools/, the 15 tools served by adapters/eo_gym/server.py
+    replies:
+      get_multispectral_list:
+        facts:
+        - file listing
+        - dates
+        what: the band folders of the same scene between two dates, each with its capture date, for the
+          sensor named in the call (s2 by default)
+      get_previous_multispectral:
+        facts:
+        - dates
+        what: the nearest band folder of the same scene before a date, with its capture date, for the
+          sensor named in the call; a sentence if there is none
+      get_next_multispectral:
+        facts:
+        - dates
+        what: the same, after a date
+      compute_ndvi_by_multispectral:
+        facts:
+        - value statistics
+        what: 'of the index it computes from a band folder or a crop: minimum, maximum, mean, standard
+          deviation, five percentiles and the shape of the grid; nothing about the bands'
+      compute_ndwi_by_multispectral:
+        facts:
+        - value statistics
+        what: 'of the index it computes from a band folder or a crop: minimum, maximum, mean, standard
+          deviation, five percentiles and the shape of the grid; nothing about the bands'
+      compute_ndbi_by_multispectral:
+        facts:
+        - value statistics
+        what: 'of the index it computes from a band folder or a crop: minimum, maximum, mean, standard
+          deviation, five percentiles and the shape of the grid; nothing about the bands'
+      compute_ndsi_by_multispectral:
+        facts:
+        - value statistics
+        what: 'of the index it computes from a band folder or a crop: minimum, maximum, mean, standard
+          deviation, five percentiles and the shape of the grid; nothing about the bands'
+      crop_multispectral_image:
+        facts:
+        - band names
+        what: the path of the file it writes, whose name lists the bands found in the folder
+      get_mask_geospatial_relationship:
+        facts:
+        - threshold count
+        what: 'of two masks: pixels in both, pixels in either, their ratio, and the fields coverage_a
+          and coverage_b'
+      theme_index_lookup:
+        facts:
+        - band names
+        what: the index and band names for a theme and a sensor, from a fixed table
+    no_tool_replies:
+    - sensor
+    - extent
+    - coordinate system
+    - pixel size
+    - data type
+    - no-data value
+    - no-data share
+    - feature count
+    - geometry type
+    - unit
+    changes:
+      crop_multispectral_image:
+        does:
+        - convert
+        what: writes the bands of a folder, cut to a box given as fractions of the image, as one NetCDF
+          file
+    no_tool_changes:
+    - reproject
+    - align or resample
+    - mask
+    - download
+    notes:
+    - The sensor is an argument of the catalogue tools (s2 or ls), not part of their replies; the question
+      header names the sensor and pixel size of the given folder.
+    - No tool replies the coordinate system, extent or pixel size of a band file.
+  usual_known_from:
+    raster:
+      band: file name
+      sensor: index file
+      date: index file
+      crs: file
+      pixel_size: file
+      extent: file
+      band_values: file
+  usual_not_known:
+    raster:
+      unit: the file states no unit
