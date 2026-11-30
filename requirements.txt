@@ -2,7 +2,7 @@
 # Python: the code was run with Python 3.10. Every package below needs Python 3.10 or later and ruptures
 # needs a version below 3.14, so 3.10 to 3.13 are allowed by the packages (the other versions are untested).
 # GDAL needs the system library of the same version (libgdal, with its headers and gdal-config), and its
-# Python package is built against numpy. Install in this order (see the README):
+# Python package is built against numpy. Install in this order (see docs/reproduce.md):
 #   pip install numpy==1.26.4 wheel setuptools
 #   pip install --no-build-isolation GDAL==3.10.3
 #   pip install -r requirements.txt

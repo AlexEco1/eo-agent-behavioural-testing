@@ -82,7 +82,7 @@ declaration allows that type.
   them from there the next time. Listing them starts the tool servers of all three benchmarks, so
   the check needs the downloads and the started tool servers of all three, also when the folders
   to check hold runs of one benchmark (`python adapters/fetch_data.py`, then
-  `python adapters/<benchmark>/server.py < /dev/null` once for each, see the root `README.md`),
+  `python adapters/<benchmark>/server.py < /dev/null` once for each, see `docs/reproduce.md`),
   unless the declarations are read from a file of `--schemas` that exists. A tool server that does
   not start stops the check with a message that names its benchmark and the commands that prepare
   it.

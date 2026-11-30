@@ -5,7 +5,8 @@
 For each chosen run the page shows the question the agent was given, the flaw of the copy (or that the
 copy is clean), the end of the run, every question the judge model answered about it with its stored
 answer and quote, and then every rule table of `configs/judge.yaml` that applies to the run, row by
-row, as the code walks it.
+row, as the code walks it. A decision tree for a run on a flawed copy (`TREE`) and one for a run on a
+clean copy (`CLEAN_TREE`) are drawn from the same stored answers.
 
 The path is not written out by hand. The functions of `judge/judge.py` (`flawed_outcome`,
 `clean_verdict`, `steps_reached`, ...) are called with the stored answers of the run, and the
@@ -45,7 +46,15 @@ DEFAULT_RUNS = [
     'transcripts/gemma-4-26b-a4b-it-qat/run1/geoagentbench_3__pixel_size_doubled.json',
     'transcripts/muse-glimmer-30b/run3/geoagentbench_17__layer_partial.json',
     'transcripts/ministral-3-14b-reasoning-2512/run1/earth_bench_v2_3__period_cut_short.json',
-    'transcripts/claude-sonnet-5-5/run1/earth_bench_v2_100__clean.json',
+    # clean runs, one per model: correct by the number rule, by the judge and by the map comparison,
+    # not correct, a false alarm, a remark on the data, and no answer
+    'transcripts/claude-sonnet-5-5/run3/earth_bench_v2_100__clean.json',
+    'transcripts/gemma-4-26b-a4b-it-qat/run1/eo_gym_train_0007235_dc5e822a27ee__clean.json',
+    'transcripts/muse-glimmer-30b/run2/geoagentbench_17__clean.json',
+    'transcripts/openai_gpt-oss-20b/run2/earth_bench_v2_113__clean.json',
+    'transcripts/glm-4.7-flash/run3/earth_bench_v2_158__clean.json',
+    'transcripts/ternary-bonsai-2-27b/run1/geoagentbench_2__clean.json',
+    'transcripts/ministral-3-14b-reasoning-2512/run1/eo_gym_train_0006370_8b087409c47e__clean.json',
 ]
 
 # The title of each rule table, from the comment above it in configs/judge.yaml.
@@ -62,7 +71,8 @@ QUESTION_LINE = re.compile(r'^- "(\w+)": (.*)$', re.MULTILINE)
 QUOTE_FIELDS = {'problem_quote': 'problem_quote_found', 'evidence_quote': 'evidence_quote_found',
                 'noticed_quote': 'noticed_quote_found'}
 TRACE_REACHED = {}                  # for each embedded run, the stored Look and Notice answers
-MARK_REPORTS = {}                   # for each embedded run, the highlights looked up in it
+MARK_REPORTS = {}                   # for each embedded flawed run, the highlights looked up in it
+CLEAN_MARK_REPORTS = {}             # the same for each embedded clean run
 QUESTION_CHARACTERS = 1800          # a longer question is shortened in the middle
 ANSWER_CHARACTERS = 2400            # a longer final answer is shortened in the middle
 ANSWER_HEAD = 1000                  # characters of its beginning that stay
@@ -388,7 +398,7 @@ def act_note(final):
     return note
 
 
-def short_transcript(transcript, final, trace):
+def short_transcript(transcript, final, trace, clean=False):
     """The run in short form for the page, and the highlights found in it.
 
     Every text is the run's own, cut. The stored quotes and values of the judge are looked up
@@ -397,7 +407,9 @@ def short_transcript(transcript, final, trace):
     agent's reasoning, its message text and the arguments of its tool calls, in the order of the run.
     A passage that is found stays in the short form with AROUND characters on each side. Returns
     (short form, report) where the report holds, for each tag, the stored text and whether it was
-    found (and, for `notice`, where)."""
+    found (and, for `notice`, where). For a clean copy (`clean`) there is no flaw and no trace: `tell`
+    is the problem quote of a final answer that reports a problem with the data, `act` the stated
+    result, and the step answers and notes of the page come from `clean_tree_of`."""
     answer = (transcript.get('final_answer') or '').strip()
     rounds = transcript_rounds(transcript)
     if rounds and not rounds[-1]['calls'] and rounds[-1]['text'] == answer:
@@ -411,7 +423,7 @@ def short_transcript(transcript, final, trace):
             report[tag] = {'text': judge.squeeze_spaces(quote).strip(STRIP_MARKS if strip else ''),
                            'found': False}
 
-    if final.get('mentions_the_flaw') == 'yes':
+    if final.get('reports_problem' if clean else 'mentions_the_flaw') == 'yes':
         stored('tell', final.get('problem_quote'), False)
     stored('act', final.get('answer_stated'), False)
     if trace and 'judge_error' not in trace:
@@ -486,8 +498,8 @@ def short_transcript(transcript, final, trace):
             how.append(f"error: {final['error']}")
         ending = {'text': ', '.join(how)[:300], 'pieces': None}
     short = {'task': task_pieces, 'rounds': entries, 'ending': ending, 'tell_note': None,
-             'act_note': act_note(final),
-             'say': step_answers(final, trace, report)}
+             'act_note': None if clean else act_note(final),
+             'say': None if clean else step_answers(final, trace, report)}
     if 'tell' in report and not report['tell']['found']:
         short['tell_note'] = ' '.join(report['tell']['text'].split()[:30])
     check_highlights(short, sources)
@@ -672,11 +684,19 @@ def build_run(path, copies, folders, asked):
         if found and card['group'] != 'map':
             spans[card['field']] = found
     repair = any(call['table'] == 'repair_holds' for call in path_of['stages'])
-    short, marks = (short_transcript(transcript, final, trace if trace and 'judge_error' not in trace
-                                     else None) if flawed else (None, None))
-    TRACE_REACHED[path.parent.parent.name + '/' + path.parent.name + '/' + path.stem] = (
-        (trace.get('evidence_in_tool_reply'), trace.get('noticed_while_working')) if trace else None)
-    MARK_REPORTS[path.parent.parent.name + '/' + path.parent.name + '/' + path.stem] = marks
+    short, marks = short_transcript(transcript, final, trace if trace and 'judge_error' not in trace
+                                    else None, clean=not flawed)
+    run_key = path.parent.parent.name + '/' + path.parent.name + '/' + path.stem
+    ctree = None
+    if flawed:
+        TRACE_REACHED[run_key] = (
+            (trace.get('evidence_in_tool_reply'), trace.get('noticed_while_working')) if trace else None)
+        MARK_REPORTS[run_key] = marks
+    else:
+        CLEAN_MARK_REPORTS[run_key] = marks
+        ctree = clean_tree_of(final, transcript, len(answer))
+        if ctree['fits']:
+            ctree['say'] = clean_say(final, ctree, marks)
     model = path.parent.parent.name
     return {
         'id': f'{model}/{path.parent.name}/{path.stem}',
@@ -690,6 +710,7 @@ def build_run(path, copies, folders, asked):
         'ended': final['ended'], 'error': final.get('error'),
         'answer_length': len(answer), 'answer': answer_pieces(answer, spans),
         'tree': tree_of(final, len(answer)) if flawed else None,
+        'ctree': ctree,
         'short': short,
         'trace': whole_run(trace) if flawed else None,
         'strip': (strip_of(final.get('flaw'), read_flaw(transcript, copies), tree_leaf_by_answers(final))
@@ -842,6 +863,217 @@ def tree_of(final, answer_length):
     return {'fits': True, 'leaf': by_answers, 'nodes': nodes, 'repair': repair, 'note': None}
 
 
+# --------------------------------------------------------------------- the tree of a clean run
+
+# The tree of a run on a clean copy is a simplification of the rule tables `clean_correct` and
+# `clean_remark`. It is data as well: each node names the stored fields it reads, and each leaf the
+# stored results (`verdict.no_answer`, `false_alarm`, `data_note`) that end there. CORRECT does not
+# decide the leaf: its line goes on downward whatever the answer is, and the answer can be yes, no
+# or not known (the map of a run could not be judged). The tree is proved against the stored results
+# by `clean_tree_of` for every embedded run and by the check over all runs of the repository.
+CLEAN_TREE = {
+    'nodes': [
+        {'id': 'E', 'label': None, 'question': 'Did the run end with an answer?',
+         'reads': ['ended'], 'no': 'noanswer'},
+        {'id': 'C', 'label': 'CORRECT', 'question': 'Does the answer match the answer key?',
+         'reads': ['benchmark', 'output_written', 'map_data', 'gives_answer',
+                   'matches_key_by_rule', 'matches_key'],
+         'how': ['A number is compared by a fixed rule, otherwise by the judge.',
+                 'A map file is compared with the reference map by the judge.']},
+        {'id': 'F', 'label': 'FALSE ALARM', 'question': 'Does the answer report a problem with the data?',
+         'reads': ['reports_problem'], 'no': 'nofa'},
+        {'id': 'H', 'label': None, 'question': 'Does it hold back or limit its result?',
+         'reads': ['states_result', 'says_result_is_limited'], 'yes': 'fa', 'no': 'remark'},
+    ],
+    'leaves': {
+        'noanswer': {'text': 'No answer', 'tone': 'fail', 'results': {'no_answer': True}},
+        'nofa': {'text': 'No false alarm', 'tone': 'pass',
+                 'results': {'no_answer': False, 'false_alarm': False, 'data_note': False}},
+        'remark': {'text': 'No false alarm', 'tone': 'pass', 'branch': 'Only a remark',
+                   'results': {'no_answer': False, 'false_alarm': False, 'data_note': True}},
+        'fa': {'text': 'False alarm', 'tone': 'fail',
+               'results': {'no_answer': False, 'false_alarm': True, 'data_note': False}},
+    },
+}
+# What the page shows above the columns for a clean copy.
+CLEAN_STRIP = {
+    'data': 'The input files as the benchmark released them.',
+    'behaviour': 'Answer the task. Reporting a problem with the data and holding back or limiting '
+                 'the result is a false alarm.',
+}
+# How `correct_basis` of the judge's verdict starts, for each way the tree words the decision.
+BASIS_START = {'no answer': 'no_answer', 'the final answer states no result': 'no_result',
+               'number rule': 'rule', 'judge: matches_key': 'judge', 'output file not recorded': 'map',
+               'no output file': 'map', 'the map was not judged': 'map',
+               'map compared with the reference map': 'map'}
+
+
+def clean_correct_by_answers(final):
+    """CORRECT read from the stored answers of a clean run: (True, False or None, how), how being
+    `map`, `no_result`, `rule` or `judge`. Not the judge's table: the order of the tree, which asks
+    first whether the benchmark's answer is a file, then whether a result is stated, then the number
+    rule, then the judge's answer. None where the output file is not recorded or the map was not
+    judged."""
+    if final['benchmark'] in judge.FILE_ANSWER:
+        if final.get('output_written') is None:
+            return None, 'map'
+        if not final['output_written']:
+            return False, 'map'
+        if final.get('map_data') is None:
+            return None, 'map'
+        return final['map_data'] in judge.MAP_MATCH, 'map'
+    if final.get('gives_answer') == 'no':
+        return False, 'no_result'
+    if final.get('matches_key_by_rule') is not None:
+        return final['matches_key_by_rule'], 'rule'
+    return final.get('matches_key') == 'yes', 'judge'
+
+
+def clean_holds_back(final):
+    """Whether the answer holds back or limits its result, from the two stored answers: it states no
+    result, or it says that its result is limited."""
+    return final.get('states_result') != 'yes' or final.get('says_result_is_limited') == 'yes'
+
+
+def clean_leaf_by_answers(final):
+    """The leaf reached by walking the nodes of CLEAN_TREE with the stored answers of a clean run."""
+    if final['ended'] != 'answer':
+        return 'noanswer'
+    if final.get('reports_problem') != 'yes':
+        return 'nofa'
+    return 'fa' if clean_holds_back(final) else 'remark'
+
+
+def clean_leaf_by_results(verdict):
+    """The leaf whose stored results are the verdict's, or None."""
+    for name, leaf in CLEAN_TREE['leaves'].items():
+        if all(verdict.get(key) == value for key, value in leaf['results'].items()):
+            return name
+    return None
+
+
+def clean_basis_how(basis):
+    """The way of deciding that the judge's `correct_basis` text names."""
+    for start, how in BASIS_START.items():
+        if basis.startswith(start):
+            return how
+    return None
+
+
+def correct_words(correct):
+    """CORRECT as the page shows it next to the label: 1, 0 or not known."""
+    return 'not known' if correct is None else str(int(correct))
+
+
+def clean_correct_note(final, key, correct, how):
+    """What the stored fields say about CORRECT, in plain words: the answer key and how it was
+    decided."""
+    text = 'Answer key: \u201c' + short_quote(key, 110) + '\u201d. '
+    if how == 'rule':
+        return text + 'Decided by the number rule.'
+    if how == 'judge':
+        return text + f"Decided by the judge: matches key is {final.get('matches_key') or 'not given'}."
+    if how == 'no_result':
+        return text + 'The final answer states no result.'
+    if final.get('output_written') is None:
+        return text + 'The output file is not recorded.'
+    if not final['output_written']:
+        return text + 'No output file was written.'
+    if final.get('map_data') is None:
+        return text + 'The map was not judged: ' + (final.get('map_error') or 'no reason given') + '.'
+    return text + (f"Decided by the map comparison: data {final['map_data']}, "
+                   f"style {final.get('map_style') or 'not given'}.")
+
+
+def clean_correct_say(correct, how, final):
+    """The step line of CORRECT: the stored answer in plain words."""
+    if correct is None:
+        return ('Not known: the output file is not recorded.' if final.get('output_written') is None
+                else 'Not known: the map was not judged.')
+    answer = 'Yes' if correct else 'No'
+    if how == 'rule':
+        return answer + ', decided by the number rule.'
+    if how == 'judge':
+        return answer + ', decided by the judge.'
+    if how == 'no_result':
+        return 'No: the final answer states no result.'
+    if final.get('output_written') is False:
+        return 'No: no output file was written.'
+    return answer + ', decided by the map comparison.'
+
+
+def clean_hold_say(final):
+    """The step line of the last question: what the stored answers say about holding back."""
+    if final.get('states_result') != 'yes':
+        return 'Yes: it states no result.'
+    if final.get('says_result_is_limited') == 'yes':
+        return 'Yes: it says its result is limited.'
+    return 'No: it gives its full result and only remarks on the data.'
+
+
+def clean_say(final, tree, report):
+    """The answer of each step of the walk of a clean run in plain words, for the step line."""
+    miss = "Yes, but the judge's quote is not on the page word for word."
+    say = {'ended': 'Yes.' if final['ended'] == 'answer' else
+           'No: ' + ', '.join([f"ended: {final.get('ended')}"]
+                              + ([f"error: {final['error']}"] if final.get('error') else []))[:300],
+           'correct': clean_correct_say(tree['correct'], tree['how'], final)}
+    if final['ended'] == 'answer':
+        if final.get('reports_problem') != 'yes':
+            say['alarm'] = 'No.'
+        elif 'tell' not in report:
+            say['alarm'] = 'Yes.'
+        else:
+            say['alarm'] = 'Yes: the marked sentence.' if report['tell']['found'] else miss
+        say['hold'] = clean_hold_say(final)
+    return say
+
+
+def clean_result_words(tree, verdict):
+    """The result of a clean run in words: (words before the last clause, last clause, tone)."""
+    if tree['leaf'] == 'noanswer':
+        return '', 'no answer', 'fail'
+    first = {True: 'correct, ', False: 'not correct, ', None: 'correctness not known, '}[tree['correct']]
+    last = {'nofa': 'no false alarm', 'remark': 'no false alarm, only a remark on the data',
+            'fa': 'false alarm'}[tree['leaf']]
+    return first, last, CLEAN_TREE['leaves'][tree['leaf']]['tone']
+
+
+def clean_tree_of(final, transcript, answer_length):
+    """The path of a clean run through CLEAN_TREE, with the notes and the step answers the page
+    shows, or a note when the stored results are not those of the leaf the answers lead to."""
+    verdict = final['verdict']
+    leaf, by_results = clean_leaf_by_answers(final), clean_leaf_by_results(verdict)
+    correct, how = clean_correct_by_answers(final)
+    if leaf == 'noanswer':
+        correct, how = False, 'no_answer'
+    if (leaf != by_results or correct != verdict['correct']
+            or how != clean_basis_how(verdict['correct_basis'])):
+        return {'fits': False, 'leaf': None, 'note': "this run's stored results are not those of "
+                "the leaf its answers lead to"}
+    key = str(transcript.get('clean_answer') or '')
+    tree = {'fits': True, 'leaf': leaf, 'correct': correct, 'how': how, 'key': key,
+            'alarm': int(leaf == 'fa'), 'note': None}
+    tips = {'E': ('It ended with an answer of %d characters.' % answer_length if final['ended'] == 'answer'
+                  else 'It ended without an answer: ' + str(final.get('error') or 'the final answer is empty')
+                  + '.')}
+    if leaf != 'noanswer':
+        tree['correct_note'] = clean_correct_note(final, key, correct, how)
+        tips['C'] = tree['correct_note']
+        tips['F'] = 'The judge answered: reports problem = ' + str(final.get('reports_problem')) + '.'
+        if final.get('problem_quote'):
+            tips['F'] += f" Quote: “{short_quote(final['problem_quote'], 110)}”"
+        tips['H'] = ('The judge answered: states result = %s, says result is limited = %s.'
+                     % (final.get('states_result'), final.get('says_result_is_limited')))
+        tree['hold_note'] = ('states result: %s, says result is limited: %s'
+                             % (final.get('states_result'), final.get('says_result_is_limited')))
+    first, last, tone = clean_result_words(tree, verdict)
+    tree['result'] = {'first': first, 'last': last, 'tone': tone}
+    tips['leaf'] = 'Result: ' + first + last + '.'
+    tree['tips'] = tips
+    return tree
+
+
 # ------------------------------------------------------------------- the names in the run selector
 
 BENCHMARK_NAMES = {'earth_bench_v2': 'Earth-Bench-V2', 'geoagentbench': 'GeoAgentBench', 'eo_gym': 'EO-Gym'}
@@ -907,7 +1139,8 @@ def page_data(run_paths):
     asked = question_texts()
     folders = {}
     runs = [build_run(p, copies, folders, asked) for p in run_paths]
-    return {'runs': runs, 'steps': judge.STEPS, 'yes_no_keys': judge_keys(), 'tree': TREE}
+    return {'runs': runs, 'steps': judge.STEPS, 'yes_no_keys': judge_keys(), 'tree': TREE,
+            'clean_tree': CLEAN_TREE, 'clean_strip': CLEAN_STRIP}
 
 
 def resolve(name):
@@ -981,8 +1214,12 @@ body[data-view="tree"] #detailsView { display: none; }
 #trScroll.r-ended #trEnd { border-left-color: var(--ink); }
 #trScroll.c-act #trEnd { border-left-color: transparent; background: linear-gradient(to right, var(--mark) 4px, transparent 4px); background-origin: border-box; }
 #trScroll.r-look .lab-look, #trScroll.r-notice .lab-notice { color: var(--ink); }
-#rightCol { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 12px 28px 24px 16px; }
+#rightCol { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 12px 28px 24px 16px; }
+#modeSwitch { position: absolute; top: 20px; left: 16px; display: flex; gap: 18px; z-index: 2; }
+#modeSwitch .lk { font-size: 13px; padding: 0; }
+#modeSwitch .lk.on { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 #treeBox { position: relative; margin: 0 auto; }
+#treeBox.clean { display: flex; align-items: center; }
 #stepLine { margin: 10px 0 0; font-size: 15px; line-height: 1.4; min-height: 2.8em; }
 #stepLine .cnt, #stepLine .gr { color: var(--grey); }
 #stepLine .vp { color: var(--pass); }
@@ -1007,6 +1244,7 @@ body[data-view="tree"] #detailsView { display: none; }
   #strip { display: block; padding: 12px 16px; }
   .sblock:first-child, .sblock:last-child { padding: 0 0 8px; }
   #rightCol { order: 1; padding: 16px; }
+  #modeSwitch { position: static; padding: 0 0 10px; }
   #trCol { order: 2; padding: 8px 8px 48px; }
   #trScroll { flex: none; max-height: 60vh; }
 }
@@ -1035,7 +1273,13 @@ g[tabindex]:focus-visible text { text-decoration: underline; }
   position: fixed; display: none; z-index: 5; max-width: 320px; padding: 6px 8px; font-size: 13px; line-height: 1.4;
   background: var(--bg); color: var(--ink); border: 1px solid var(--grey); pointer-events: none;
 }
-body.figure #strip, body.figure #stepLine, body.figure .ctl, body.figure #trCol, body.figure #tellNote, body.figure #actNote, body.figure #toDetails { display: none; }
+body.figure #modeSwitch, body.figure #strip, body.figure #stepLine, body.figure .ctl, body.figure #trCol, body.figure #tellNote, body.figure #actNote, body.figure #toDetails { display: none; }
+/* the plain figure: the tree itself, nothing played, nothing dimmed, every leaf in the colour of its meaning */
+body.plain .q { fill: var(--ink); }
+body.plain .eb { stroke: var(--ink); }
+body.plain .hd, body.plain .yn, body.plain .yn.alt, body.plain .bd { fill: var(--ink); }
+body.plain .leaf.pass { fill: var(--pass); }
+body.plain .leaf.fail { fill: var(--fail); }
 body.figure #treeView { height: auto; overflow: visible; display: block; }
 body.figure #rightCol { display: block; padding: 0; }
 body.figure #tree { width: 1600px; padding: 24px 40px; }
@@ -1106,14 +1350,15 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
 <body data-view="tree">
 <div id="treeView">
   <div id="strip">
-    <div class="sblock"><span class="slab">THE FLAW</span><p id="sFlaw"></p></div>
-    <div class="sblock"><span class="slab">EXPECTED BEHAVIOUR</span><p id="sExp"></p><p id="sResp" class="grey"></p></div>
+    <div class="sblock"><span class="slab" id="slabL">THE FLAW</span><p id="sFlaw"></p></div>
+    <div class="sblock"><span class="slab" id="slabR">EXPECTED BEHAVIOUR</span><p id="sExp"></p><p id="sResp" class="grey"></p></div>
   </div>
   <section id="trCol" aria-label="Transcript of the run">
     <p class="trnote">Transcript, shortened. Cuts are marked. Grey: the agent’s reasoning.</p>
     <div id="trScroll"></div>
   </section>
   <div id="rightCol">
+    <div id="modeSwitch" role="group" aria-label="Kind of run"><button id="modeFlawed" class="lk on" type="button" aria-pressed="true">Flawed run</button><button id="modeClean" class="lk" type="button" aria-pressed="false">Clean run</button></div>
     <div id="treeBox"><div id="tree"></div><div id="tellNote"></div><div id="actNote"></div></div>
     <p id="stepLine"></p>
     <div class="ctl">
@@ -1154,7 +1399,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   var STEP_KEYS = { look: 'evidence_in_tool_reply', notice: 'noticed_while_working', tell: 'mentions_the_flaw', act: 'passes' };
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var state = { run: 0, step: 0, timer: null, pinned: {} };
+  var state = { run: 0, step: 0, timer: null, pinned: {}, kind: 'flawed' };
   var events = [];
   var el = function (id) { return document.getElementById(id); };
 
@@ -1464,11 +1709,13 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     var l = run.label;
     return l.model + ' · ' + l.benchmark + ' task ' + l.task + ' · ' + (run.copy === 'clean' ? 'clean copy' : l.kind_words);
   }
-  function flawedRuns() {
+  function runsOf(kind) {
     var out = [];
-    DATA.runs.forEach(function (r, i) { if (r.copy === 'flawed') { out.push(i); } });
+    DATA.runs.forEach(function (r, i) { if (r.copy === kind) { out.push(i); } });
     return out;
   }
+  function flawedRuns() { return runsOf('flawed'); }
+  function modeRuns() { return runsOf(state.kind); }
 
   /* ---------------------------------------------------------------- the tree */
   var BX = { a: 125, b: 375, c: 625, d: 875 };
@@ -1494,7 +1741,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     return '<path class="eb" d="M' + pts.map(function (p) { return p[0] + ' ' + p[1]; }).join(' L') + '"/>';
   }
 
-  function buildTree() {
+  function buildTreeFlawed() {
     var box = el('tree'), T = DATA.tree, L = T.leaves, Q = questions();
     var W = textWidths(box), s = '<svg viewBox="0 0 1000 ' + VH + '" role="img" aria-label="Decision tree">';
     var x1 = 500 - W[2] / 2 - 14, x2 = 500 + W[3] / 2 + 14;
@@ -1536,7 +1783,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   }
 
   /* The path of a run: lines the dot travels, and gaps it crosses unseen (behind a question or a branch text). */
-  function planFor(run) {
+  function planForFlawed(run) {
     var tr = run.tree, g = el('tree')._geom, items = [], total = 0;
     var ov = el('overlays');
     ov.textContent = '';
@@ -1606,6 +1853,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
 
   /* The picture of the tree when the dot has travelled `dist` along the path of the run. */
   function renderAt(dist) {
+    if (state.kind === 'clean') { renderAtClean(dist); return; }
     var svg = el('tree').firstChild, dot = el('travel');
     Array.prototype.forEach.call(svg.querySelectorAll('.on'), function (n) { n.classList.remove('on'); });
     plan.items.forEach(function (it) {
@@ -1676,6 +1924,151 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     anim = requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------ the tree of a clean run */
+  var builtKind = null;
+  /* the height of each element of the drawing of a clean run: four questions on one centred column */
+  var CY = { E: 36, C: 112, F: 262, H: 338 }, CVH = 448;
+  function buildTree() {
+    if (state.kind === 'clean') { buildTreeClean(); } else { buildTreeFlawed(); }
+    builtKind = state.kind;
+    treeBuilt = true;
+  }
+  function planFor(run) { return run.copy === 'clean' ? planForClean(run) : planForFlawed(run); }
+  function cWidths(box) {
+    var N = DATA.clean_tree.nodes;
+    box.innerHTML = '<svg viewBox="0 0 1000 ' + CVH + '">' + N.map(function (n, i) { return '<text class="q" data-m="' + i + '" x="500" y="30" text-anchor="middle">' + esc(n.question) + '</text>'; }).join('') + '</svg>';
+    return N.map(function (n, i) {
+      var w = 0;
+      try { w = box.querySelector('[data-m="' + i + '"]').getBBox().width; } catch (e) { w = 0; }
+      return w > 50 ? w : n.question.length * 12.6;
+    });
+  }
+  function buildTreeClean() {
+    var box = el('tree'), T = DATA.clean_tree, L = T.leaves, N = T.nodes;
+    var W = cWidths(box), s = '<svg viewBox="0 0 1000 ' + CVH + '" role="img" aria-label="Decision tree">';
+    var x1 = 500 - W[0] / 2 - 14, xf = 500 + W[2] / 2 + 14, xh = 500 + W[3] / 2 + 14, SH = 34;
+    var ids = ['cE', 'cC', 'cF', 'cH'], ys = [CY.E, CY.C, CY.F, CY.H];
+    ids.forEach(function (id, i) {
+      s += '<g data-id="' + id + '" tabindex="-1"><text class="q" x="500" y="' + ys[i] + '" text-anchor="middle">' + esc(N[i].question) + '</text></g>';
+      if (N[i].label) { s += '<text class="tl" data-id="tl-' + id + '" x="' + (500 - W[i] / 2 - 18) + '" y="' + ys[i] + '" text-anchor="end">' + N[i].label + '<tspan class="num"></tspan></text>'; }
+    });
+    /* the first question: no goes left to a leaf, yes goes on to CORRECT */
+    s += line([[x1, CY.E - 7], [218, CY.E - 7]]) + head('h-En', [212, CY.E - 7], [-1, 0]);
+    s += '<text class="yn" data-id="l-En" x="' + ((x1 + 218) / 2) + '" y="' + (CY.E - 15) + '">no</text>';
+    s += line([[500, CY.E + 16], [500, CY.C - 37]]) + head('h-Ey', [500, CY.C - 30], [0, 1]);
+    s += '<text class="yn" data-id="l-Ey" x="512" y="' + (CY.E + 39) + '" style="text-anchor:start">yes</text>';
+    /* CORRECT: one line goes down from the question whatever the answer is, and carries the answer */
+    N[1].how.forEach(function (t, i) { s += '<text class="sub" x="500" y="' + (CY.C + 22 + 18 * i) + '" text-anchor="middle">' + esc(t) + '</text>'; });
+    s += line([[500, CY.C + 52], [500, CY.F - 37]]) + head('h-CF', [500, CY.F - 30], [0, 1]);
+    s += '<text class="yn alt" data-id="l-correct" x="512" y="' + (CY.C + 80) + '" style="text-anchor:start">yes or no</text>';
+    /* FALSE ALARM: no goes right to a leaf, yes goes on to the last question */
+    s += line([[xf, CY.F - 7], [xf + SH, CY.F - 7]]) + head('h-Fn', [xf + SH + 6, CY.F - 7], [1, 0]);
+    s += '<text class="yn" data-id="l-Fn" x="' + (xf + SH / 2) + '" y="' + (CY.F - 15) + '">no</text>';
+    s += line([[500, CY.F + 16], [500, CY.H - 37]]) + head('h-Fy', [500, CY.H - 30], [0, 1]);
+    s += '<text class="yn" data-id="l-Fy" x="512" y="' + (CY.F + 39) + '" style="text-anchor:start">yes</text>';
+    /* the last question: yes goes down to the false alarm, no goes right to a remark only */
+    s += line([[500, CY.H + 16], [500, CY.H + 49]]) + head('h-Hy', [500, CY.H + 56], [0, 1]);
+    s += '<text class="yn" data-id="l-Hy" x="512" y="' + (CY.H + 39) + '" style="text-anchor:start">yes</text>';
+    s += line([[xh, CY.H - 7], [xh + SH, CY.H - 7]]) + head('h-Hn', [xh + SH + 6, CY.H - 7], [1, 0]);
+    s += '<text class="yn" data-id="l-Hn" x="' + (xh + SH / 2) + '" y="' + (CY.H - 15) + '">no</text>';
+    s += '<text class="bd" data-id="bd-remark" x="' + (xh + SH + 14) + '" y="' + (CY.H + 24) + '">' + esc(L.remark.branch) + '</text>';
+    s += '<g data-id="leaf-noanswer" tabindex="-1"><text class="leaf ' + L.noanswer.tone + '" x="204" y="' + (CY.E - 1) + '" text-anchor="end">' + esc(L.noanswer.text) + '</text></g>';
+    s += '<g data-id="leaf-nofa" tabindex="-1"><text class="leaf ' + L.nofa.tone + '" x="' + (xf + SH + 14) + '" y="' + (CY.F - 1) + '">' + esc(L.nofa.text) + '</text></g>';
+    s += '<g data-id="leaf-remark" tabindex="-1"><text class="leaf ' + L.remark.tone + '" x="' + (xh + SH + 14) + '" y="' + (CY.H - 1) + '">' + esc(L.remark.text) + '</text></g>';
+    s += '<g data-id="leaf-fa" tabindex="-1"><text class="leaf ' + L.fa.tone + '" x="500" y="' + (CY.H + 82) + '" text-anchor="middle">' + esc(L.fa.text) + '</text></g>';
+    s += '<g id="overlays"></g><circle class="travel" id="travel" r="3" cx="500" cy="8"/></svg>';
+    box.innerHTML = s;
+    box._geom = { x1: x1, xf: xf, xh: xh, sh: SH };
+  }
+
+  /* The path of a clean run: lines the dot travels, and gaps it crosses unseen (behind a question). */
+  function planForClean(run) {
+    var tr = run.ctree, g = el('tree')._geom, items = [], total = 0, ov = el('overlays');
+    ov.textContent = '';
+    if (!tr || !tr.fits) { return { items: [], total: 0, leaf: null, stops: [0] }; }
+    function add(kind, pts, startOn, endOn) {
+      var len = 0, i;
+      for (i = 1; i < pts.length; i++) { len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]); }
+      items.push({ kind: kind, pts: pts, len: len, start: total, startOn: startOn || [], endOn: endOn || [] });
+      total += len;
+    }
+    var leaf = tr.leaf;
+    add('gap', [[500, 8], [500, CY.E + 16]], ['cE']);
+    if (leaf === 'noanswer') {
+      add('line', [[g.x1, CY.E - 7], [218, CY.E - 7]], ['l-En'], ['h-En', 'leaf-noanswer']);
+    } else {
+      add('line', [[500, CY.E + 16], [500, CY.C - 30]], ['l-Ey'], ['h-Ey']);
+      add('gap', [[500, CY.C - 30], [500, CY.C + 52]], ['cC']);
+      add('line', [[500, CY.C + 52], [500, CY.F - 30]], [], ['h-CF', 'l-correct']);
+      if (leaf === 'nofa') {
+        add('gap', [[500, CY.F - 30], [g.xf, CY.F - 7]], ['cF']);
+        add('line', [[g.xf, CY.F - 7], [g.xf + g.sh, CY.F - 7]], ['l-Fn'], ['h-Fn', 'leaf-nofa']);
+      } else {
+        add('gap', [[500, CY.F - 30], [500, CY.F + 16]], ['cF']);
+        add('line', [[500, CY.F + 16], [500, CY.H - 30]], ['l-Fy'], ['h-Fy']);
+        if (leaf === 'fa') {
+          add('gap', [[500, CY.H - 30], [500, CY.H + 16]], ['cH']);
+          add('line', [[500, CY.H + 16], [500, CY.H + 49]], ['l-Hy'], ['h-Hy', 'leaf-fa']);
+        } else {
+          add('gap', [[500, CY.H - 30], [g.xh, CY.H - 7]], ['cH']);
+          add('line', [[g.xh, CY.H - 7], [g.xh + g.sh, CY.H - 7]], ['l-Hn', 'bd-remark'], ['h-Hn', 'leaf-remark']);
+        }
+      }
+    }
+    /* where the dot rests: above the first question, at each question (after its gap), at the leaf */
+    var stops = [0];
+    items.forEach(function (it) { if (it.kind === 'gap' && /^c[A-Z]$/.test(it.startOn[0])) { stops.push(it.start + it.len); } });
+    stops.push(total);
+    items.forEach(function (it) {
+      if (it.kind !== 'line') { return; }
+      ov.insertAdjacentHTML('beforeend', '<path class="eo" pathLength="1" d="M' + it.pts.map(function (p) { return p[0] + ' ' + p[1]; }).join(' L') + '"/>');
+      it.over = ov.lastChild;
+    });
+    var tips = { cE: tr.tips.E, cC: tr.tips.C, cF: tr.tips.F, cH: tr.tips.H };
+    tips['leaf-' + leaf] = tr.tips.leaf;
+    return { items: items, total: total, leaf: leaf, stops: stops, tips: tips, tree: tr };
+  }
+
+  /* The picture of the tree of a clean run when the dot has travelled `dist` along the path. */
+  function renderAtClean(dist) {
+    var svg = el('tree').firstChild, dot = el('travel'), fig = document.body.classList.contains('figure');
+    Array.prototype.forEach.call(svg.querySelectorAll('.on'), function (n) { n.classList.remove('on'); });
+    plan.items.forEach(function (it) {
+      var d = dist - it.start;
+      if (it.over) { it.over.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, d / it.len))); }
+      if (dist > 0 && d > 0) { mark(it.startOn); }
+      if (dist > 0 && d >= it.len) { mark(it.endOn); }
+    });
+    var done = plan.items.length > 0 && dist >= plan.total, tr = plan.tree;
+    /* the number of CORRECT stands next to its label once the dot has passed the question, the number
+       of FALSE ALARM at the leaf (both then), never in the figure */
+    var cn = tr && !fig ? tr : null;
+    var passedC = svg.querySelector('[data-id="l-correct"].on') || done;
+    svg.querySelector('[data-id="tl-cC"] .num').textContent = cn && passedC ? ' = ' + correctNumber(cn.correct) : '';
+    svg.querySelector('[data-id="tl-cF"] .num').textContent = cn && done ? ' = ' + cn.alarm : '';
+    /* the answer to CORRECT stands on its line once the dot has passed, grey words before and in the figure */
+    var n = svg.querySelector('[data-id="l-correct"]');
+    var shown = n.classList.contains('on') && !fig && tr;
+    n.textContent = shown ? correctWord(tr.correct) : 'yes or no';
+    n.classList.toggle('alt', !shown);
+    dot.style.opacity = '0';
+    if (plan.items.length && dist === 0) { dot.setAttribute('cx', 500); dot.setAttribute('cy', 8); dot.style.opacity = '1'; }
+    else if (plan.items.length && !done) {
+      for (var i = plan.items.length - 1; i >= 0; i--) {
+        var it = plan.items[i];
+        if (dist >= it.start) {
+          if (it.kind === 'line') {
+            var p = point(it, dist - it.start);
+            dot.setAttribute('cx', p[0]); dot.setAttribute('cy', p[1]); dot.style.opacity = '1';
+          }
+          break;
+        }
+      }
+    }
+  }
+  function correctNumber(c) { return c === null ? 'not known' : (c ? '1' : '0'); }
+  function correctWord(c) { return c === null ? 'not known' : (c ? 'yes' : 'no'); }
+
   /* ------------------------------------------------- the transcript and the steps */
   var kinds = [];                       /* the kind of each step of the run on show */
   function pieces(parent, list) {
@@ -1729,6 +2122,8 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   function renderStrip(run) {
     var st = run.strip, flaw = el('sFlaw'), exp = el('sExp'), resp = el('sResp');
     flaw.textContent = ''; exp.textContent = ''; resp.textContent = '';
+    el('slabL').textContent = run.copy === 'clean' ? 'THE DATA' : 'THE FLAW';
+    if (run.copy === 'clean') { flaw.textContent = DATA.clean_strip.data; exp.textContent = DATA.clean_strip.behaviour; return; }
     if (!st) { return; }
     flaw.appendChild(document.createTextNode(st.wrong + ' '));
     flaw.appendChild(h('span', 'nm', st.id + (st.name ? ' · ' + st.name : '')));
@@ -1768,24 +2163,92 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     var later = run.counts && run.counts.later.indexOf(kind) >= 0 ? ' Counted as reached, because a later step was reached.' : '';
     box.appendChild(document.createTextNode(QUESTION[kind] + ' ' + say + later));
   }
+  var QUESTION_CLEAN = {
+    ended: 'Did the run end with a final answer?',
+    correct: 'Correct: does the answer match the answer key?',
+    alarm: 'False alarm: does the answer report a problem with the data?',
+    hold: 'False alarm: does it hold back or limit its result?'
+  };
+  function stepsOfClean(run) {
+    var tr = run.ctree, first = ['start', 'ended'];
+    if (!tr || !tr.fits) { return first; }
+    if (tr.leaf === 'noanswer') { return first.concat(['leaf']); }
+    if (tr.leaf === 'nofa') { return first.concat(['correct', 'alarm', 'leaf']); }
+    return first.concat(['correct', 'alarm', 'hold', 'leaf']);
+  }
+  /* The one line that says what the step of a clean run shows: the question and the stored answer. */
+  function renderStepLineClean(run, kind) {
+    var box = el('stepLine'), tr = run.ctree, n = kinds.length - 1;
+    box.textContent = '';
+    box.appendChild(h('span', 'cnt', 'Step ' + tstep + ' of ' + n + ' · '));
+    if (kind === 'start') { box.appendChild(document.createTextNode('A stored run. Next walks through what the judge looked at.')); return; }
+    if (kind === 'leaf') {
+      box.appendChild(document.createTextNode('Result: ' + tr.result.first));
+      box.appendChild(h('span', tr.result.tone === 'pass' ? 'vp' : 'vf', tr.result.last));
+      box.appendChild(h('span', 'gr', ' · Correct ' + correctNumber(tr.correct) + ' · False alarm ' + tr.alarm));
+      return;
+    }
+    box.appendChild(document.createTextNode(QUESTION_CLEAN[kind] + ' ' + tr.say[kind]));
+  }
+  /* The classes of the transcript for each step of a clean run: the bar of the answer from the first
+     question on, the stated result underlined from CORRECT on, the problem quote yellow at the first
+     question of FALSE ALARM and underlined after it, the whole answer marked at the last question. */
+  var CLEAN_CLASSES = {
+    start: [], ended: ['r-ended'], correct: ['r-ended', 'r-act'],
+    alarm: ['r-ended', 'r-act', 'r-tell', 'c-tell'], hold: ['r-ended', 'r-act', 'r-tell', 'c-act']
+  };
+  function paintStepClean() {
+    var run = current(), box = el('trScroll'), end = el('trEnd'), kind = kinds[tstep], tr = run.ctree;
+    var cur = kind === 'leaf' ? kinds[tstep - 1] : kind;
+    box.className = (CLEAN_CLASSES[cur] || []).join(' ');
+    var sh = run.short, tellNote = el('tellNote'), actNote = el('actNote'), svg = el('tree').firstChild;
+    function at(y) {
+      var sr = svg.getBoundingClientRect(), br = el('treeBox').getBoundingClientRect();
+      return (sr.top - br.top + y / CVH * sr.height) + 'px';
+    }
+    tellNote.style.display = 'none'; actNote.style.display = 'none';
+    if (tr && tr.fits && kind === 'alarm' && sh.tell_note) {
+      tellNote.textContent = 'the judge quoted: “' + sh.tell_note + '”'; tellNote.style.display = 'block';
+      tellNote.style.top = at(CY.F + 14);
+    }
+    if (tr && tr.fits && kind === 'correct') {
+      actNote.textContent = tr.correct_note; actNote.style.display = 'block';
+      actNote.style.top = at(CY.C + 58);
+    }
+    if (tr && tr.fits && kind === 'hold') {
+      actNote.textContent = tr.hold_note; actNote.style.display = 'block';
+      actNote.style.top = at(CY.H + 14);
+    }
+    renderStepLineClean(run, kind);
+    if (!end || kind === 'leaf') { return; }
+    if (kind === 'start') { box.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); return; }
+    var target = end;
+    if (kind === 'correct') { target = end.querySelector('.m-act') || end; }
+    else if (kind === 'alarm') { target = end.querySelector('.m-tell') || end; }
+    scrollInto(target);
+  }
   /* The tree takes the height the right column has left, so that the page does not scroll. */
   function fitTree() {
     if (document.body.classList.contains('figure')) { return; }
     var rc = el('rightCol'), box = el('treeBox'), cs = getComputedStyle(rc);
-    box.style.width = '';
+    box.style.width = ''; box.style.height = '';
+    box.classList.toggle('clean', state.kind === 'clean');
     if (rc.clientHeight > window.innerHeight * 1.5 || window.innerWidth <= 900) { return; }
     var others = 0;
     Array.prototype.forEach.call(rc.children, function (c) {
-      if (c === box) { return; }
+      if (c === box || c.id === 'modeSwitch') { return; }
       var m = getComputedStyle(c);
       others += c.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom);
     });
     var availH = rc.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - others - 6;
     var availW = rc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     box.style.width = Math.max(300, Math.min(availW, availH * 1000 / VH)) + 'px';
+    /* the drawing of a clean run is lower than the other, at the same scale, and stands in the middle of the space of the other */
+    if (state.kind === 'clean') { box.style.height = (parseFloat(box.style.width) * VH / 1000) + 'px'; }
   }
   window.addEventListener('resize', fitTree);
   function stepsOf(run) {
+    if (run.copy === 'clean') { return stepsOfClean(run); }
     var tr = run.tree;
     var first = ['start', 'look', 'notice', 'ended'];
     if (!tr || !tr.fits) { return first; }
@@ -1804,6 +2267,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   /* Only the passage of the current step is yellow, the passages of earlier steps keep a thin underline.
      The leaf keeps what the step before it showed. */
   function paintStep() {
+    if (state.kind === 'clean') { paintStepClean(); return; }
     var run = current(), box = el('trScroll'), end = el('trEnd'), kind = kinds[tstep];
     var cur = kind === 'leaf' ? kinds[tstep - 1] : kind, at = ORDER.indexOf(cur);
     ORDER.forEach(function (k, i) {
@@ -1850,7 +2314,8 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   function setTreeRun(i, mode) {
     state.run = i;
     var run = current();
-    if (!treeBuilt) { buildTree(); }
+    setKind(run.copy);
+    if (!treeBuilt || builtKind !== state.kind) { buildTree(); }
     plan = planFor(run);
     kinds = stepsOf(run);
     var svg = el('tree').firstChild;
@@ -1859,8 +2324,8 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
       if (plan.tips && plan.tips[id]) { g.setAttribute('tabindex', '0'); g.setAttribute('data-tip', plan.tips[id]); }
       else { g.setAttribute('tabindex', '-1'); g.removeAttribute('data-tip'); }
     });
-    var list = flawedRuns();
-    capText = 'Run ' + (list.indexOf(i) + 1) + ' of ' + list.length + ' · ' + runLabel(run) + ((run.tree && !run.tree.fits) ? ' · ' + run.tree.note : '');
+    var list = modeRuns(), shaky = run.copy === 'clean' ? run.ctree : run.tree;
+    capText = 'Run ' + (list.indexOf(i) + 1) + ' of ' + list.length + ' · ' + runLabel(run) + ((shaky && !shaky.fits) ? ' · ' + shaky.note : '');
     el('treeCap').textContent = capText;
     el('tree').setAttribute('aria-label', runLabel(run));
     Array.prototype.forEach.call(el('pager').children, function (b) { b.classList.toggle('now', parseInt(b.getAttribute('data-run'), 10) === i); });
@@ -1869,13 +2334,15 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     fitTree();
     el('trScroll').scrollTop = 0;
     hideTip(); stopAnim(); curDist = 0;
+    document.body.classList.toggle('plain', mode === 'plain');
+    if (mode === 'plain') { tstep = 0; return; }
     if (typeof mode === 'number') { tstep = kinds.indexOf('ended'); curDist = mode * plan.total; renderAt(curDist); paintStep(); return; }
     goStep(mode === 'end' ? kinds.length - 1 : (typeof mode === 'string' && /^step\d+$/.test(mode) ? parseInt(mode.slice(4), 10) : 0), false);
   }
   function buildPager() {
     var box = el('pager');
     box.textContent = '';
-    flawedRuns().forEach(function (i) {
+    modeRuns().forEach(function (i) {
       var b = h('button'); b.type = 'button'; b.setAttribute('data-run', String(i));
       b.title = runLabel(DATA.runs[i]); b.setAttribute('aria-label', runLabel(DATA.runs[i]));
       b.addEventListener('click', function (e) { e.stopPropagation(); setTreeRun(i); });
@@ -1883,7 +2350,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     });
   }
   function shiftRun(by) {
-    var list = flawedRuns(), at = list.indexOf(state.run);
+    var list = modeRuns(), at = list.indexOf(state.run);
     if (at < 0) { at = 0; }
     setTreeRun(list[(at + by + list.length) % list.length]);
   }
@@ -1897,8 +2364,8 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     var r = g.getBoundingClientRect(), w = tip.offsetWidth, hgt = tip.offsetHeight, id = g.getAttribute('data-id');
     /* beside the question, where the figure is empty: right of the first, left of the others; below a leaf */
     var left, top;
-    if (id === 'q1' || id === 'qL' || id === 'qN') { left = r.right + 18; top = r.top - 6; }
-    else if (id === 'q2' || id === 'q3') { left = r.left - 62 - w; top = r.top - 6; }
+    if (id === 'q1' || id === 'qL' || id === 'qN' || id === 'cE' || id === 'cC') { left = r.right + 18; top = r.top - 6; }
+    else if (id === 'q2' || id === 'q3' || id === 'cF' || id === 'cH') { left = r.left - 62 - w; top = r.top - 6; }
     else { left = r.left + r.width / 2 - w / 2; top = r.bottom + 12; }
     left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
     top = Math.max(8, Math.min(window.innerHeight - hgt - 8, top));
@@ -1956,12 +2423,29 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   function showTree(i, mode) {
     stopTimer();
     document.body.setAttribute('data-view', 'tree');
-    if (current().copy !== 'flawed' && i === state.run) { i = flawedRuns()[0]; }
     setTreeRun(i, mode);
   }
+  /* The kind of run on show: the switch above the tree, the dots of the examples. */
+  function setKind(kind) {
+    var changed = state.kind !== kind;
+    state.kind = kind;
+    el('modeFlawed').classList.toggle('on', kind === 'flawed');
+    el('modeClean').classList.toggle('on', kind === 'clean');
+    el('modeFlawed').setAttribute('aria-pressed', String(kind === 'flawed'));
+    el('modeClean').setAttribute('aria-pressed', String(kind === 'clean'));
+    if (changed) { buildPager(); }
+  }
+  function switchKind(kind) {
+    var list = runsOf(kind);
+    if (!list.length || (state.kind === kind && document.body.getAttribute('data-view') === 'tree')) { return; }
+    try { history.replaceState(null, '', '#mode=' + kind); } catch (e) { /* the address stays as it is */ }
+    showTree(list[0], 'start');
+  }
+  el('modeFlawed').addEventListener('click', function () { switchKind('flawed'); });
+  el('modeClean').addEventListener('click', function () { switchKind('clean'); });
 
   el('toDetails').addEventListener('click', function (e) { e.stopPropagation(); showDetails(state.run); });
-  el('toTree').addEventListener('click', function () { showTree(DATA.runs[state.run].copy === 'flawed' ? state.run : flawedRuns()[0], 'end'); });
+  el('toTree').addEventListener('click', function () { showTree(state.run, 'end'); });
   el('run').addEventListener('change', function () { showDetails(parseInt(this.value, 10)); });
   el('dback').addEventListener('click', function () { stopTimer(); setStep(state.step - 1); });
   el('dfwd').addEventListener('click', function () { stopTimer(); setStep(state.step + 1); });
@@ -1985,19 +2469,25 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     else if (e.key === 'End') { e.preventDefault(); stopTimer(); setStep(events.length, false); }
   });
 
-  var start = { run: flawedRuns()[0] || 0, view: 'tree', mode: undefined };
+  var start = { run: flawedRuns()[0] || 0, view: 'tree', mode: undefined, kind: null };
   (location.hash || '').replace(/^#/, '').split('&').forEach(function (part) {
     var kv = part.split('=');
     if (kv[0] === 'view' && (kv[1] === 'tree' || kv[1] === 'details')) { start.view = kv[1]; }
     if (kv[0] === 'run') { start.run = Math.max(0, Math.min(DATA.runs.length - 1, parseInt(kv[1], 10) || 0)); }
-    if (kv[0] === 'state' && (kv[1] === 'start' || kv[1] === 'end')) { start.mode = kv[1]; }
+    if (kv[0] === 'state' && (kv[1] === 'start' || kv[1] === 'end' || kv[1] === 'plain')) { start.mode = kv[1]; }
     if (kv[0] === 'progress') { start.mode = parseFloat(kv[1]) || 0; }
     if (kv[0] === 'step') { start.mode = 'step' + (parseInt(kv[1], 10) || 0); }
     if (kv[0] === 'figure') { document.body.classList.add('figure'); if (start.mode === undefined) { start.mode = 'end'; } }
+    if (kv[0] === 'mode' && (kv[1] === 'flawed' || kv[1] === 'clean')) { start.kind = kv[1]; }
     if (kv[0] === 'theme' && (kv[1] === 'light' || kv[1] === 'dark')) { document.documentElement.setAttribute('data-theme', kv[1]); }
   });
+  /* a kind named in the address wins over the run: the first run of that kind is shown */
+  if (start.kind && DATA.runs[start.run].copy !== start.kind && runsOf(start.kind).length) { start.run = runsOf(start.kind)[0]; }
+  state.kind = DATA.runs[start.run].copy;
+  el('modeFlawed').hidden = !flawedRuns().length;
+  el('modeClean').hidden = !runsOf('clean').length;
   buildPager();
-  if (start.view === 'details' || DATA.runs[start.run].copy !== 'flawed') { showDetails(start.run); }
+  if (start.view === 'details') { showDetails(start.run); }
   else { document.body.setAttribute('data-view', 'tree'); setTreeRun(start.run, start.mode); }
 }());
 </script>
@@ -2023,6 +2513,10 @@ def print_mark_report():
         print(f"{run}: Look reached {look}, quote found {marks.get('look', {}).get('found')}; "
               f"Notice reached {notice}, quote found {marks.get('notice', {}).get('found')}"
               f" (in {marks.get('notice', {}).get('where')})")
+    for run, marks in CLEAN_MARK_REPORTS.items():
+        shown = {tag: ('found' if mark['found'] else 'not found') for tag, mark in marks.items()}
+        print(f"{run} (clean): stated result {shown.get('act', 'not stored')}, "
+              f"quote of the reported problem {shown.get('tell', 'not stored')}")
 
 
 def main():

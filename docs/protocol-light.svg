@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="t d">
+<title id="t">Behavioural testing protocol</title>
+<desc id="d">A benchmark task gives a clean copy and a flawed copy of its input files. Both go through the same agent loop and give a clean run and a flawed run. A judge model answers yes-or-no questions about each run and fixed rules give the result.</desc>
+<rect width="1200" height="420" fill="#FFFFFF"/>
+<g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" fill="#111111" stroke="none">
+<g transform="translate(0,-30)" fill="none" stroke="#111111" stroke-width="1">
+<rect x="20" y="150" width="105" height="120"/>
+<rect x="160" y="95" width="180" height="90"/>
+<rect x="160" y="235" width="180" height="90"/>
+<rect x="375" y="90" width="200" height="240"/>
+<rect x="610" y="95" width="110" height="90"/>
+<rect x="610" y="235" width="110" height="90"/>
+<rect x="755" y="90" width="160" height="240"/>
+<rect x="950" y="90" width="235" height="240"/>
+<path d="M125 210H142M142 140V280"/>
+<path d="M142 140H160"/><path d="M151 135L160 140L151 145"/>
+<path d="M142 280H160"/><path d="M151 275L160 280L151 285"/>
+<path d="M340 140H375"/><path d="M366 135L375 140L366 145"/>
+<path d="M575 140H610"/><path d="M601 135L610 140L601 145"/>
+<path d="M720 140H755"/><path d="M746 135L755 140L746 145"/>
+<path d="M915 140H950"/><path d="M941 135L950 140L941 145"/>
+<path d="M340 280H375"/><path d="M366 275L375 280L366 285"/>
+<path d="M575 280H610"/><path d="M601 275L610 280L601 285"/>
+<path d="M720 280H755"/><path d="M746 275L755 280L746 285"/>
+<path d="M915 280H950"/><path d="M941 275L950 280L941 285"/>
+</g>
+<g transform="translate(0,-30)">
+<text x="72.5" y="205" text-anchor="middle">A benchmark</text>
+<text x="72.5" y="226" text-anchor="middle">task</text>
+<text x="250" y="135" text-anchor="middle">Clean copy</text>
+<text x="250" y="158" text-anchor="middle" fill="#6B6B6B" font-size="15">input files</text>
+<text x="250" y="265" text-anchor="middle">Flawed copy</text>
+<text x="250" y="288" text-anchor="middle" fill="#6B6B6B" font-size="15">one property of the</text>
+<text x="250" y="306" text-anchor="middle" fill="#6B6B6B" font-size="15">data is wrong</text>
+<text x="475" y="185" text-anchor="middle" font-weight="bold">One agent loop</text>
+<text x="475" y="212" text-anchor="middle" fill="#6B6B6B" font-size="15">language model</text>
+<text x="475" y="232" text-anchor="middle" fill="#6B6B6B" font-size="15">+ the benchmark&#8217;s tools</text>
+<text x="475" y="268" text-anchor="middle" fill="#6B6B6B" font-size="15">same loop for both copies</text>
+<text x="665" y="135" text-anchor="middle">Clean run</text>
+<text x="665" y="158" text-anchor="middle" fill="#6B6B6B" font-size="15">transcript</text>
+<text x="665" y="270" text-anchor="middle">Flawed run</text>
+<text x="665" y="293" text-anchor="middle" fill="#6B6B6B" font-size="15">transcript</text>
+<text x="835" y="170" text-anchor="middle" font-weight="bold">Judge model</text>
+<text x="835" y="200" text-anchor="middle" fill="#6B6B6B" font-size="15">answers yes-or-no</text>
+<text x="835" y="220" text-anchor="middle" fill="#6B6B6B" font-size="15">questions about</text>
+<text x="835" y="240" text-anchor="middle" fill="#6B6B6B" font-size="15">each run</text>
+<text x="1067.5" y="118" text-anchor="middle" font-weight="bold">Fixed rules give the result</text>
+<text x="967" y="140" dominant-baseline="central">correct?&#160; false alarm?</text>
+<text x="967" y="280" dominant-baseline="central">Look &#8594; Notice &#8594; Tell &#8594; Act</text>
+<text x="967" y="308" dominant-baseline="central"><tspan fill="#1A7F4B" font-weight="bold">Pass</tspan><tspan fill="#6B6B6B"> / </tspan><tspan fill="#C0362C" font-weight="bold">Fail</tspan></text>
+</g>
+<text x="600" y="385" text-anchor="middle" font-size="15" fill="#6B6B6B">per model: clean accuracy &#183; pass rate &#183; false-alarm rate</text>
+</g></svg>

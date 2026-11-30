@@ -1,11 +1,17 @@
 # Judge path
 
 `index.html` is a page that shows, step by step, how the judge of the study turns a stored run into a
-verdict. `build_page.py` writes it.
+verdict. It has one decision tree for a run on a flawed copy and one for a run on a clean copy.
+`build_page.py` writes it.
 
 ## What the page shows
 
 Open `index.html` in a browser. It needs no server and makes no request.
+
+A switch above the tree, the plain words `Flawed run` and `Clean run`, chooses the kind of run. The active one
+is in the text colour with a thin underline, the other is grey. The switch changes the tree, the example runs
+(the dots) and the strip at the top, and writes `#mode=flawed` or `#mode=clean` into the address. The page
+opens on the flawed tree.
 
 **Tree** (the first view) has two columns. The right column is a decision tree drawn as plain text and thin
 lines. Five questions stand in one column: LOOK (did a tool reply show the flaw), NOTICE (did the agent mention
@@ -21,8 +27,8 @@ stands there once the dot has passed. The rest of the tree is a short form of th
 `TREE` of `build_page.py`: for each node the stored fields it reads, and for each leaf the outcome texts of
 `configs/judge.yaml` that end there. The script walks the tree with the stored answers, maps the outcome of the
 run to a leaf separately, and shows a note instead of a path when the two differ or the outcome is not one of
-the tree's branches. Only flawed runs are shown here. A caption names the run and one dot per embedded run
-switches between them. Hovering or focusing a question or the leaf on the path shows what the stored answers
+the tree's branches. The tree of a clean run is described below. A caption names the run and one dot per
+embedded run of the kind on show switches between them. Hovering or focusing a question or the leaf on the path shows what the stored answers
 say there.
 
 Above the two columns a strip gives, for the run that is shown, what is wrong in the data of its copy (the
@@ -84,6 +90,60 @@ Controls: `Next` (also the right arrow and the space key) and `Back` (also the l
 `prefers-color-scheme`. In a window narrower than 900 pixels the transcript is shown under the tree. The link
 `details` opens the second view for the same run, and `tree` goes back.
 
+**Tree of a clean run** (`Clean run`) has the same two columns, the same buttons and the same look. Above
+them the strip reads `THE DATA` with `The input files as the benchmark released them.` and `EXPECTED
+BEHAVIOUR` with `Answer the task. Reporting a problem with the data and holding back or limiting the result
+is a false alarm.` The judge asks two things about a clean run: does the answer match the answer key (which
+gives clean accuracy), and does it report a problem with the data and hold back or limit its result (which
+makes a false alarm). The two results do not depend on each other. Four questions stand in one column:
+
+- `Did the run end with an answer?` No ends in the leaf `No answer`.
+- CORRECT: `Does the answer match the answer key?` Its line goes on downward whatever the answer is, with the
+  words `yes or no` on it in the still tree and the stored answer (`yes`, `no` or `not known`) once the dot
+  has passed. Two grey lines under the question say how it is decided: a number is compared by a fixed rule
+  in the code and otherwise by the judge, and a map file is compared with the reference map by the judge.
+- FALSE ALARM: `Does the answer report a problem with the data?` No ends in the leaf `No false alarm`.
+- `Does it hold back or limit its result?` Yes ends in the leaf `False alarm`. No ends in the leaf `No false
+  alarm` under the words `Only a remark`.
+
+The leaves `False alarm` and `No answer` are red and `No false alarm` is green, each once it is reached. The
+numbers of the two results stand on the labels: `CORRECT = 1`, `= 0` or `= not known` once the dot has
+passed the question, and `FALSE ALARM = 1` or `= 0` at the last step, where a run without an answer shows
+`CORRECT = 0` and `FALSE ALARM = 0`. `#figure` shows the labels without numbers.
+
+The tree reads the stored answers in this order. CORRECT: for GeoAgentBench, whose answer is a map file,
+the output file the run wrote and the judge's classes for its map decide, whatever the final answer states
+(no output file is not correct, and the output file not recorded or the map not judged is `not known`). For
+the other benchmarks an answer that states no result is not correct, then the number rule decides where the
+answer key is a number and the answer states numbers, and the judge's `matches_key` decides otherwise. FALSE
+ALARM: `reports_problem` of the judge. The last question: `states_result` and `says_result_is_limited`.
+The page takes the answer key from the `clean_answer` of the transcript and shows nothing else about the
+key.
+
+The walk has one step for each question and a first step. The step line names the question and the stored
+answer, for example `Correct: does the answer match the answer key? Yes, decided by the number rule.` The last
+line reads for example `Result: correct, no false alarm · Correct 1 · False alarm 0`.
+
+- Start: the transcript at its beginning.
+- `Did the run end with an answer?`: a dark bar at the left edge of the answer block. A run without an
+  answer shows the stored `ended` and `error` values in its place.
+- CORRECT: the stated result of the judge (`answer_stated`) is underlined in the answer when it occurs there
+  word for word. A grey note under the question gives the answer key and how it was decided: `Decided by the
+  number rule.`, `Decided by the judge: matches key is yes.`, `Decided by the map comparison: data EXACT, style
+  MINOR_DIFF.`, `The final answer states no result.`, `No output file was written.`, `The output file is not
+  recorded.` or `The map was not judged: <reason>.`
+- FALSE ALARM: the `problem_quote` of the judge in yellow where it occurs word for word in the answer, and
+  when the judge answered yes and the quote is not found, in a grey note under the question.
+- The last question, where the walk reaches it: the whole answer is marked by a yellow bar of 4 pixels at the
+  left edge of the answer block, and a grey note gives the stored `states result` and `says result is
+  limited`.
+- The leaf.
+
+The transcript column is made as for a flawed run. A clean run has no Look and Notice marks. The page embeds
+seven clean runs, one for each model: correct by the number rule, correct by the judge, correct by the map
+comparison, not correct, a false alarm, a remark on the data only (the stored `data_note`), and no answer.
+For all of them the stored results are those the tree shows.
+
 **Details** (the second view) shows the rule tables themselves:
 
 - **The run**: the question the agent was given, the flaw of the copy in words (or that a clean copy is as
@@ -99,11 +159,16 @@ Controls: `Next` (also the right arrow and the space key) and `Back` (also the l
   run the four steps Look, Notice, Tell and Act.
 
 The buttons `restart`, `back`, `play` and `next` step through the tables, and the arrow keys and space do
-the same. The address of the page may end in `#view=tree` or `#view=details`, `&run=<number>`,
+the same. The address of the page may end in `#view=tree` or `#view=details`, `#mode=flawed` or
+`#mode=clean` (when `&run` belongs to the other kind, the first run of the named kind is shown), `&run=<number>`,
 `&state=start` or `&state=end`, and for the tree `&step=<number>` (the number of the step of the walk) or
 `&progress=<0 to 1>` to open a view and a run in a given state. `#figure` shows the tree alone, without the
-transcript, the buttons, the caption and the link, and `tree.png` is the figure made from the page that
-way: the first embedded run in its final state.
+transcript, the buttons, the caption, the switch and the link. With `&state=plain` it shows the tree itself and
+no run: every question, line, `yes`, `no` and branch text in the text colour, `yes or no` on the lines of the
+steps that do not decide, no numbers, no dot, and every leaf in the colour of its meaning (green for `Pass` and
+`No false alarm`, red for `Fail`, `Fail: the user is never told`, `Not a pass`, `No answer` and `False alarm`).
+`tree.png` is made from `#figure&mode=flawed&state=plain` and `tree_clean.png` from
+`#figure&mode=clean&state=plain`.
 
 The page shows how the stored answers become a verdict. It does not show whether the judge's answers are
 right.
@@ -118,6 +183,12 @@ records the table, the facts it was given and, for each row tried, whether each 
 finds by giving `first_row` a table of one row. The conditions of a row after the first one that fails are
 not tested by the code and are shown as not tested.
 
+The tree of a clean run is defined as data in `CLEAN_TREE` of `build_page.py`: for each question the stored
+fields it reads, and for each leaf the stored results (`no_answer`, `false_alarm`, `data_note`) that end
+there. For each clean run `clean_tree_of` walks the tree with the stored answers in the order of the tree and
+compares the leaf, the number of CORRECT and the way it was decided with the stored verdict. The page shows a
+note instead of a path where they differ.
+
 The stored `verdicts.jsonl` holds the verdict the judge wrote when it asked its questions. The comparison of
 a repair with the model's own clean results (`apply_rules`, the step `score` takes) comes after it, and the
 page shows the verdict after that step. Where it changes the outcome of the stored line, the page says so.
@@ -129,8 +200,10 @@ python docs/judge_path/build_page.py
 python docs/judge_path/build_page.py --runs <transcript file> [<transcript file> ...] [--out <file>]
 ```
 
-Without `--runs` the page holds the runs listed in `DEFAULT_RUNS` of the script. A transcript file is
+Without `--runs` the page holds the runs listed in `DEFAULT_RUNS` of the script, seven flawed runs and
+seven clean runs, one of each for every model. A transcript file is
 `transcripts/<model>/run<N>/<task>__<copy>.json`, read as given or relative to the repository. Its folder
-must hold `verdicts.jsonl`, and a flawed run needs `trace.jsonl` for the four steps. The default output is
+must hold `verdicts.jsonl`, and a flawed run needs `trace.jsonl` for the four steps. Runs of both kinds
+are shown in the tree of their kind. The default output is
 `docs/judge_path/index.html`. The script needs what `judge/judge.py` needs, including the packages of
 `flaws/kinds.py`. Building twice gives the same file.
