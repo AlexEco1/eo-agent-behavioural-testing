@@ -211,6 +211,16 @@ while read task kind; do python flaws/inject.py --task "$task" --kind "$kind"; d
 python flaws/test_copies.py
 ```
 
+`test_copies.py` takes a few minutes for the 71 pairs and rewrites `copies.jsonl`, a tracked file,
+so `git status` shows it as changed afterwards. The decisions in it (`test.passes`, `test.shows_as`,
+`test.recorded_chain_gives`, `test.flaw_in_chain_reply`, `test.flaw_in_check_reply`,
+`test.answer.wrong`, and `expected_behaviour.flaw` and `expected_behaviour.expected`) come out the
+same as in the committed file. Some text fields of GeoAgentBench copies differ from run to run: the
+replies in `test.steps_that_differ[]` and `test.check_replies[]` (`clean` and `flawed`) where the
+call is `get_raster_info`, because that tool samples 1,000,000 values at random to give the value
+ranges of a larger band. `git checkout -- flaws/copies.jsonl` puts the committed file back. [The
+guide](../docs/reproduce.md#steps-3-and-4-flawed-copies) has a command that compares the decisions.
+
 A copy that is built again with the same content keeps the stored result of its test. `inject.py` empties
 the `expected_behaviour` of every line it writes, and `test_copies.py` writes it again with the result of
 the test (`--retag` writes it without replaying). So the line of a new copy is incomplete between

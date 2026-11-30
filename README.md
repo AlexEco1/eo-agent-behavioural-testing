@@ -94,6 +94,7 @@ More, each in the [guide](docs/reproduce.md):
 - [Run a single pair](docs/reproduce.md#run-a-single-pair)
 - [Build the task set](docs/reproduce.md#steps-1-and-2-build-and-check-the-task-set)
 - [Build the flawed copies](docs/reproduce.md#steps-3-and-4-flawed-copies)
+- [Use benchmark downloads that already exist](docs/reproduce.md#using-downloads-that-already-exist)
 
 ## Repository layout
 

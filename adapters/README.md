@@ -20,6 +20,13 @@ downloads, and `adapters/<benchmark>/work` is a link to each (a link whose folde
 EO-Gym's band files unpacked into its work folder are 1.4 GB of content and take about 3.7 GB of disk,
 being 759,359 small files. It needs `git`. Setting `HF_TOKEN` helps if Hugging Face limits the download.
 
+`python adapters/fetch_data.py --prepare-only` does only the preparing, on downloads that are
+already in place: it links the work folders and unpacks EO-Gym's band files from `EO_GYM_DATA.zip`.
+It makes no network request and no `git` call, does not check hashes or versions, and stops with a
+message that names the folder or the file that is missing. `--only <benchmark>` limits it to one
+benchmark. [The guide](../docs/reproduce.md#using-downloads-that-already-exist) says how to link
+downloads that exist elsewhere so that nothing is written into them.
+
 The second command writes `tasks/tasks.jsonl` and `configs/benchmarks.yaml` (which begins with a comment
 that says it is written by the build). It runs no tool and no model. The replay flags of a task come
 from `tasks/evidence/`. A task with no stored result, which is every task but the 71 of the
@@ -31,7 +38,7 @@ otherwise). It reads every input file once (its hash, its extent, its values) an
 
 | file | what it does |
 | --- | --- |
-| `fetch_data.py` | the first command above |
+| `fetch_data.py` | the first command above, and with `--prepare-only` the preparing alone |
 | `build_tasks.py` | the second command above |
 | `data_location.py` | where the downloads are, from `configs/datasets.yaml`. Every script asks here |
 | `task_record.py` | what the readers share: the flags, the facts read from a file, the replay evidence, the check for the name of the machine |

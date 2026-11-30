@@ -7,8 +7,13 @@ Also made, next to the downloads: each benchmark's work folder (tool output), li
 adapters/<benchmark>/work; and EO-Gym's work/EO_GYM_DATA, the band files of EO_GYM_DATA.zip
 (1.4 GB of content, about 3.7 GB of disk).
 
+With --prepare-only, nothing is downloaded and no network request is made: the work folders are
+made and EO-Gym's band files are unpacked from downloads that are already in place, and a download
+that is missing stops the script with a message that names it.
+
 Usage: python adapters/fetch_data.py
        python adapters/fetch_data.py --only geoagentbench
+       python adapters/fetch_data.py --prepare-only [--only eo_gym]
 """
 import argparse
 import hashlib
@@ -225,23 +230,44 @@ def prepare_eo_gym():
         archive.extractall(work, missing)
 
 
+def require_downloads(name):
+    """Stop with a message that names the first download of the benchmark that is not in place:
+    each source's folder and, for EO-Gym, the file EO_GYM_DATA.zip."""
+    wanted = [loc.DATA_DIR / source['folder'] for source in loc.CONFIG['benchmarks'][name]]
+    if name == 'eo_gym':
+        wanted.append(loc.folder('eo_gym', 'huggingface') / 'EO_GYM_DATA.zip')
+    for path in wanted:
+        if not path.exists():
+            sys.exit(f'{path} is missing: --prepare-only needs the download of {name} in place '
+                     f'(python adapters/fetch_data.py without --prepare-only downloads it)')
+
+
 def main():
     """Download every benchmark of configs/datasets.yaml (or the one --only names), link its work
-    folder and, for EO-Gym, unpack the band files."""
+    folder and, for EO-Gym, unpack the band files. With --prepare-only, do the last two steps on
+    the downloads that are there and download nothing."""
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     names = list(loc.CONFIG['benchmarks'])
     parser.add_argument('--only', choices=names, default=None)
     parser.add_argument('--workers', type=int, default=8,
                         help='files downloaded at once from Hugging Face')
+    parser.add_argument('--prepare-only', action='store_true',
+                        help='make the work folders and unpack the EO-Gym band files from '
+                             'downloads that are already in place, with no network request')
     args = parser.parse_args()
     print(f'saving in {loc.DATA_DIR}', flush=True)
-    for name in [args.only] if args.only else names:
-        for source in loc.CONFIG['benchmarks'][name]:
-            if 'huggingface' in source:
-                fetch_hub(source, args.workers)
-            else:
-                fetch_git(source)
+    selected = [args.only] if args.only else names
+    if args.prepare_only:
+        for name in selected:
+            require_downloads(name)
+    for name in selected:
+        if not args.prepare_only:
+            for source in loc.CONFIG['benchmarks'][name]:
+                if 'huggingface' in source:
+                    fetch_hub(source, args.workers)
+                else:
+                    fetch_git(source)
         link_work(name)
         if name == 'eo_gym':
             prepare_eo_gym()
