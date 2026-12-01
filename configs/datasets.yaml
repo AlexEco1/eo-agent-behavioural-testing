@@ -20,11 +20,13 @@ benchmarks:
     - folder: geoagentbench/repo
       git: https://github.com/GeoX-Lab/GABench
       commit: f89537edac05c96a21927e8483cea801366268e4
+      # The pinned commit holds no licence file. A later version of the source states Apache-2.0.
       lfs: true
   eo_gym:
     - folder: eo-gym/data_hf
       huggingface: paperuploadacount/EO-Gym
       revision: 441afe46905dbe265394f99a16d9abdfd5993cdb
+      # The value of the pinned revision. A later version of the source states cc-by-4.0.
       licence: other
       # EO_GYM_DATA.zip is 22 GB; the band files the multispectral tasks use (*.tif) are 1.4 GB of
       # it, unpacked by fetch_data.py into the work folder. image_cache.zip (21 GB) is not needed.

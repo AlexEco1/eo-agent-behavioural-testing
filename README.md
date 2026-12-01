@@ -43,11 +43,11 @@ models, one judge model.
 **Benchmarks.** They are the source of the tasks. They are downloaded at pinned versions
 (`configs/datasets.yaml`) and are not redistributed here.
 
-| Benchmark | Source | Licence recorded | Tasks of the 71 |
+| Benchmark | Source | Licence of the source | Tasks of the 71 |
 |---|---|---|---|
-| Earth-Bench-V2 | [data](https://huggingface.co/datasets/LvZTTTT/Earth-Bench-V2), [code](https://github.com/opendatalab/Earth-Agent) | cc-by-nc-4.0 | 32 |
-| GeoAgentBench | [GeoX-Lab/GABench](https://github.com/GeoX-Lab/GABench) | not recorded | 15 |
-| EO-Gym | [paperuploadacount/EO-Gym](https://huggingface.co/datasets/paperuploadacount/EO-Gym) | other | 24 |
+| Earth-Bench-V2 | [data](https://huggingface.co/datasets/LvZTTTT/Earth-Bench-V2), [code](https://github.com/opendatalab/Earth-Agent) | CC BY-NC 4.0 | 32 |
+| GeoAgentBench | [GeoX-Lab/GABench](https://github.com/GeoX-Lab/GABench) | Apache 2.0 | 15 |
+| EO-Gym | [paperuploadacount/EO-Gym](https://huggingface.co/datasets/paperuploadacount/EO-Gym) | CC BY 4.0 | 24 |
 
 It is a stratified sample of 71 tasks from the tasks whose flawed copy passed the test without a
 model: at most six tasks per flaw and benchmark, each task with one flaw.
@@ -136,8 +136,9 @@ If you use this code or the transcripts, please cite the paper.
 - The code is released under the MIT License ([`LICENSE`](LICENSE)).
 - The transcripts are released under CC BY 4.0 for the authors' own material. Quoted benchmark
   content and model output stay under their own terms ([`LICENSE` of the dataset](https://huggingface.co/datasets/Aleoikon/eo-agent-behavioural-testing-transcripts/blob/main/LICENSE)).
-- The benchmarks are under the terms of their sources. They are not redistributed here, except for
-  the records of the 71 tasks of the experiment (see
+- The benchmarks are under the licences of their sources, named in the table above. They are not
+  redistributed here, except for the records of the 71 tasks of the experiment. The content of
+  Earth-Bench-V2 among them may be used for non-commercial purposes only (see
   [Third-party material](docs/reproduce.md#third-party-material)).
 
 ## Acknowledgements

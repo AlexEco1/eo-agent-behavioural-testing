@@ -428,16 +428,15 @@ finished `scripts/run_agents.sh` ends with `the <n> runs are made` and `scripts/
   `server/README.md`, and this repository does not determine the terms under which the patch may
   be reused.
 - The tool servers under `adapters/<benchmark>/server.py` do not copy code of the benchmarks. They
-  load the benchmarks' own tool code from the downloads and serve it over MCP. The licences recorded
-  for the benchmarks are in `configs/datasets.yaml` (Earth-Bench-V2 data: cc-by-nc-4.0, EO-Gym:
-  "other", GeoAgentBench: none recorded) and `configs/benchmarks.yaml` (the licence of the
-  Earth-Bench-V2 code is recorded there as "MIT License", read from the first line of its licence
-  file).
+  load the benchmarks' own tool code from the downloads and serve it over MCP. The sources state
+  these licences: Earth-Bench-V2 data CC BY-NC 4.0 and code MIT, EO-Gym CC BY 4.0, GeoAgentBench
+  Apache 2.0. `configs/datasets.yaml` and `configs/benchmarks.yaml` record what the pinned versions
+  state, which for EO-Gym is "other" and for GeoAgentBench nothing: these two sources added their
+  licence in a later version.
 - `tasks/tasks.jsonl`, `tasks/evidence/` and `flaws/copies.jsonl` hold content of the benchmarks for
   the 71 tasks of the experiment: question texts, recorded tool calls, answers and tool replies.
   `configs/benchmarks.yaml` holds prompts and tool descriptions that the benchmarks state. This
-  content stays under the terms of the benchmark it comes from. Where a benchmark records no
-  licence, this repository cannot say under which terms it may be reused, and the source has to be
-  asked.
+  content stays under the licence of the benchmark it comes from, named above. The content of
+  Earth-Bench-V2 may be used for non-commercial purposes only.
 - The Python packages of `requirements.txt` and the language models keep their own licences, which
   this repository does not record.
