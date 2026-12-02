@@ -80,7 +80,7 @@ Only step 7 of the experiment is needed (see [Step 7](#step-7-judge-and-score)),
 run>/verdicts.jsonl` prints the numbers of one run folder, and `python results/intervals.py <run
 folders>` prints the rates with their intervals. They read the files in
 `transcripts/<model>/run<N>/` (`verdicts.jsonl`, `trace.jsonl`, `own_clean_maps.jsonl`,
-`own_clean_results.jsonl`), `flaws/copies.jsonl`, `tasks/tasks.jsonl` and `configs/`. They need the
+`own_clean_results.jsonl`, and the same files of a second judge in `second_judge/`), `flaws/copies.jsonl`, `tasks/tasks.jsonl` and `configs/`. They need the
 Python packages of `requirements.txt`, but no model server, no benchmark download and no graphics
 card.
 
@@ -391,6 +391,16 @@ the run folders named. For the three runs of one model:
 python results/intervals.py transcripts/glm-4.7-flash/run1 \
     transcripts/glm-4.7-flash/run2 transcripts/glm-4.7-flash/run3
 ```
+
+A second judge can read the same runs, so that the two judges can be compared. Its files are in the
+sub-folder `second_judge` of each run folder, and `results/judge_agreement.py` counts how often the two
+give the same result, from the stored files and without a model:
+
+```
+python results/judge_agreement.py transcripts/*/run1 transcripts/*/run2 transcripts/*/run3
+```
+
+`judge/README.md` says how a second judge is asked, also one behind the Messages API.
 
 `judge/README.md` and `results/README.md` say more.
 

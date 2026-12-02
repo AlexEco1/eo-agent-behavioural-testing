@@ -505,8 +505,22 @@ def model_settings(model):
     return dict(entry['request'])
 
 
+def model_api(model):
+    """The service a judge model is asked through ('anthropic'), or None for a local model server:
+    the `api` field of its entry in configs/models.yaml."""
+    return (read_models().get(model) or {}).get('api')
+
+
+@functools.lru_cache(maxsize=None)
+def api_service(api):
+    """The settings of a model service, read once: `api.<name>` of configs/backend.yaml."""
+    with open(REPO / 'configs' / 'backend.yaml', encoding='utf-8') as f:
+        return yaml.safe_load(f)['api'][api]
+
+
 REQUESTS = []   # one entry per request to the judge model since the list was last emptied
 SERVER_MESSAGE_CHARACTERS = 500   # how much of the server's refusal text the error message shows
+API_CLIENTS = {}   # the client of each model service, made at the first request to it
 
 
 class PromptTooLong(SystemExit):
@@ -515,6 +529,8 @@ class PromptTooLong(SystemExit):
 
 def ask(base_url, model, messages, max_tokens, what='facts'):
     """The reply of the judge model. Time and token counts of the request are added to REQUESTS."""
+    if model_api(model) == 'anthropic':
+        return ask_messages_api(model, messages, max_tokens, what)
     body = json.dumps({'model': model, 'messages': messages, 'max_tokens': max_tokens,
                        **model_settings(model)}).encode()
     req = urllib.request.Request(base_url.rstrip('/') + '/chat/completions', body,
@@ -535,6 +551,119 @@ def ask(base_url, model, messages, max_tokens, what='facts'):
                      'prompt_tokens': usage.get('prompt_tokens'),
                      'completion_tokens': usage.get('completion_tokens')})
     return data['choices'][0]['message'].get('content') or ''
+
+
+def path_alias(service):
+    """[local folder, name it is sent as] from LOOP_PATH_ALIAS or the service's settings, or None.
+    The agent loop reads the same two places, so a judge sends a folder under the same name."""
+    if os.environ.get('LOOP_PATH_ALIAS'):
+        return os.environ['LOOP_PATH_ALIAS'].split('=', 1)
+    alias = service.get('path_alias') or {}
+    return [str(alias['local']), alias['sent_as']] if alias.get('local') else None
+
+
+def private_words(service):
+    """The words that must not leave the machine: LOOP_PRIVATE_WORDS, or the service's settings."""
+    if 'LOOP_PRIVATE_WORDS' in os.environ:
+        return [w for w in os.environ['LOOP_PRIVATE_WORDS'].split(',') if w]
+    return [str(w) for w in service.get('private_words') or [] if str(w)]
+
+
+def picture_that_fits(data):
+    """A base64 picture as a JPEG that the service takes: no side longer than
+    `requests.api.picture.longest_side` pixels and no more than `bytes` bytes. A picture within both
+    limits is written again as a JPEG only when it is not one."""
+    from PIL import Image     # only a request with a picture to a model service needs it
+    limits = CONFIG['requests']['api']['picture']
+    side = limits['longest_side']
+    raw = base64.b64decode(data)
+    picture = Image.open(io.BytesIO(raw))
+    if picture.format == 'JPEG' and max(picture.size) <= side and len(raw) <= limits['bytes']:
+        return data
+    picture = picture.convert('RGB')
+    while True:
+        if max(picture.size) > side:
+            scale = side / max(picture.size)
+            size = (max(1, int(picture.width * scale)), max(1, int(picture.height * scale)))
+            picture = picture.resize(size, getattr(Image, 'Resampling', Image).LANCZOS)
+        buffer = io.BytesIO()
+        picture.save(buffer, format='JPEG', quality=limits['jpeg_quality'])
+        if buffer.tell() <= limits['bytes']:
+            return base64.b64encode(buffer.getvalue()).decode()
+        side = int(max(picture.size) * limits['shrink'])
+
+
+def messages_api_body(model, messages, max_tokens, alias):
+    """The request to the Messages API for the messages a local judge is sent: the system messages
+    as `system`, a picture as an image block, the local folder under its neutral name. The service
+    takes no sampling values, so only the effort of the model's entry is sent."""
+    def out(text):
+        return text.replace(alias[0], alias[1]) if alias else text
+
+    def content(c):
+        if isinstance(c, str):
+            return out(c)
+        blocks = []
+        for part in c:
+            if part['type'] == 'text':
+                blocks.append({'type': 'text', 'text': out(part['text'])})
+            else:
+                data = part['image_url']['url'].split(';base64,', 1)[1]
+                blocks.append({'type': 'image', 'source': {
+                    'type': 'base64', 'media_type': 'image/jpeg', 'data': picture_that_fits(data)}})
+        return blocks
+
+    system = '\n\n'.join(out(m['content']) for m in messages if m['role'] == 'system')
+    turns = [{'role': m['role'], 'content': content(m['content'])}
+             for m in messages if m['role'] != 'system']
+    body = {'model': model, 'max_tokens': max_tokens, 'messages': turns,
+            'thinking': dict(CONFIG['requests']['api']['thinking']),
+            'output_config': {'effort': model_settings(model)['effort']}}
+    if system:
+        body['system'] = system
+    return body
+
+
+def ask_messages_api(model, messages, max_tokens, what):
+    """The reply of a judge model behind the Messages API, for the same messages a local judge is
+    sent. A request whose text holds a private word is not sent."""
+    import anthropic     # only a judge model behind the Messages API needs it
+    service = api_service('anthropic')
+    if 'anthropic' not in API_CLIENTS:
+        API_CLIENTS['anthropic'] = anthropic.Anthropic(
+            api_key=os.environ.get(service['key_env']), max_retries=service['max_retries'],
+            default_headers={'Accept-Encoding': 'gzip'})
+    alias = path_alias(service)
+    body = messages_api_body(model, messages, max_tokens, alias)
+    texts = [body.get('system', '')]
+    for turn in body['messages']:
+        blocks = turn['content']
+        texts.append(blocks if isinstance(blocks, str)
+                     else ' '.join(b['text'] for b in blocks if b['type'] == 'text'))
+    found = [w for w in private_words(service) if any(w.lower() in t.lower() for t in texts)]
+    if found:
+        sys.exit(f'the request holds {found}, which must not leave the machine; stopped')
+    t0 = time.time()
+    try:
+        with API_CLIENTS['anthropic'].messages.stream(**body) as stream:
+            reply = stream.get_final_message()
+    except anthropic.BadRequestError as e:
+        kind = PromptTooLong if 'prompt is too long' in str(e) else SystemExit
+        raise kind('the service rejected the request (HTTP 400): '
+                   f'{str(e)[:SERVER_MESSAGE_CHARACTERS]}')
+    except anthropic.APIStatusError as e:
+        raise SystemExit(f'the service rejected the request (HTTP {e.status_code}): '
+                         f'{str(e)[:SERVER_MESSAGE_CHARACTERS]}')
+    except anthropic.APIConnectionError as e:
+        raise SystemExit(f'cannot reach the service: {e}')
+    usage = reply.usage
+    REQUESTS.append({'what': what, 'seconds': round(time.time() - t0, 1),
+                     'prompt_tokens': (usage.input_tokens or 0)
+                     + (usage.cache_creation_input_tokens or 0)
+                     + (usage.cache_read_input_tokens or 0),
+                     'completion_tokens': usage.output_tokens, 'stop_reason': reply.stop_reason})
+    text = ''.join(b.text for b in reply.content if b.type == 'text')
+    return text.replace(alias[1], alias[0]) if alias else text
 
 
 def try_again(why):

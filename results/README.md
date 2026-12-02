@@ -1,4 +1,4 @@
-# Intervals
+# Intervals and the agreement of two judges
 
 `intervals.py` puts an interval on every rate of the agent runs. It reads the verdict files that
 `judge/judge.py` wrote and asks no model.
@@ -54,3 +54,29 @@ other models named.
 The script needs numpy and PyYAML, and it needs the packages that `flaws/kinds.py` imports (rasterio, among
 others), because it reads the copy records through `judge/judge.py`. Install all packages of
 `requirements.txt`. It needs no model server and no graphics card.
+
+## The agreement of two judges
+
+`judge_agreement.py` counts how often two judges give the same result on the same runs. It reads the
+verdict files and asks no model.
+
+```
+python results/judge_agreement.py <folder of a run> [<folder of a run> ...] [--other <name>]
+```
+
+Each folder holds the files of one judge for one run of one model. A sub-folder of it holds the same
+files written by another judge for the same runs. The sub-folder is named `second_judge`, and `--other`
+names another one. The judges are named by the `judge_model` field of their verdict lines. For all runs
+of all models:
+
+```
+python results/judge_agreement.py transcripts/*/run1 transcripts/*/run2 transcripts/*/run3
+```
+
+The runs are counted as above, and a run counts when both judges have a result for it. One line is
+printed per folder and one over all folders:
+
+- flawed runs: how many get the same pass or fail, how many the first judge fails and the second
+  passes, and how many the first passes and the second fails;
+- clean runs: how many get the same correct or not, and how many the same false alarm or not;
+- whole flawed runs: how many get the same answer to the Look question and to the Notice question.

@@ -105,7 +105,7 @@ More, each in the [guide](docs/reproduce.md):
 | `flaws/` | the kinds of flaw, the flawed copies of the 71 pairs, their tests without a model |
 | `loop/` | the agent loop |
 | `judge/` | the judge's questions and the rules that turn its answers into the result |
-| `results/` | the rates with their intervals |
+| `results/` | the rates with their intervals, and the agreement of two judges |
 | `server/` | the model server and the one replaced library file |
 | `scripts/` | start a server and run the agents or the judge |
 | `configs/` | every setting: models, server, pairs, judge, flaws |

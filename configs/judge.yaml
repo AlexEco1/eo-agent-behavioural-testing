@@ -38,6 +38,16 @@ requests:
     judge: 16000
     trace: 8000
     own_maps: 16000
+  # A judge model whose entry in configs/models.yaml has `api: anthropic` is asked through the
+  # Messages API, with the same messages and no local server. The key, the retries of the client,
+  # the name a local folder is sent under and the words that must not leave the machine are those of
+  # the agent loop, in configs/backend.yaml (`api.anthropic`). The service takes no sampling values:
+  # the effort of the model's entry is sent (`request.effort`).
+  api:
+    thinking: {type: adaptive}
+    # A picture (a map) is sent as a JPEG within these limits of the service. A larger one is made
+    # smaller: to `longest_side`, and then by the factor `shrink` until it is within `bytes`.
+    picture: {longest_side: 7900, bytes: 3500000, jpeg_quality: 85, shrink: 0.8}
 
 # The values each answer may take. A reply with another value is not valid.
 answers:

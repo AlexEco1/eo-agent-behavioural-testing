@@ -75,6 +75,37 @@ next to every percentage, and a group of fewer than 10 runs shows the count only
 `selftest` checks the verdict rule, the number matching and the reply parsing on inline cases and
 prints `ok` or what failed.
 
+### A judge model behind the Messages API, and a second judge
+
+A judge model whose entry in `configs/models.yaml` has `api: anthropic` is asked through the Messages
+API and needs no local model server: `--base-url` is not used for it. It is sent the same messages as a
+local judge, and the same code derives the verdicts. The service takes no sampling values, so the
+request carries the effort of the model's entry and adaptive thinking (`requests.api` of
+`configs/judge.yaml`). A map is sent as a JPEG, made smaller first when it is above the limits named
+there. The key (the environment variable `ANTHROPIC_API_KEY`), the name under which a local folder is
+sent, and the words that must not leave the machine are those of the agent loop, in
+`configs/backend.yaml` (`api.anthropic`): a request that still holds such a word is not sent, and the
+command stops.
+
+A second judge reads runs that another judge has read, so that the two can be compared. Its files go
+into a sub-folder of the run folder, named `second_judge`. The commands read the transcripts and the
+maps from the folder they are given, so the sub-folder gets links to them:
+
+```
+mkdir <folder of the run>/second_judge
+ln -s ../files <folder of the run>/second_judge/files
+for f in <folder of the run>/*__*.json; do ln -s "../$(basename "$f")" <folder of the run>/second_judge/; done
+python judge/judge.py judge    <folder of the run>/second_judge --model <judge model>
+python judge/judge.py trace    <folder of the run>/second_judge --model <judge model>
+python judge/judge.py own-maps <folder of the run>/second_judge --model <judge model> \
+    --other <folders of the other runs of the same model>
+python judge/judge.py score    <folder of the run>/second_judge/verdicts.jsonl
+```
+
+`--other` names the run folders themselves, not their `second_judge` sub-folders: the clean results of
+the other runs are read from the verdict files there. `results/judge_agreement.py` counts how often the
+two judges give the same result (see `results/README.md`).
+
 ## Input
 
 One JSON file per run, with the keys `task`, `benchmark`, `copy` (`clean` or `flawed`), `kind` (null
