@@ -1,4 +1,4 @@
-# Intervals and the agreement of two judges
+# Intervals, the agreement of two judges, and two figures
 
 `intervals.py` puts an interval on every rate of the agent runs. It reads the verdict files that
 `judge/judge.py` wrote and asks no model.
@@ -80,3 +80,24 @@ printed per folder and one over all folders:
   passes, and how many the first passes and the second fails;
 - clean runs: how many get the same correct or not, and how many the same false alarm or not;
 - whole flawed runs: how many get the same answer to the Look question and to the Notice question.
+
+## The figures of the paper
+
+`make_paper_figures.py` draws two figures of the paper: the share of flawed runs that reach each step
+(`fig_four_steps.pdf`) and the pass rates under the two judges (`fig_judges.pdf`). It writes them next
+to itself. `docs/figures/` holds the pictures that the front page shows.
+
+```
+python results/make_paper_figures.py
+```
+
+The script reads no file and asks no model. Its numbers are copied by hand from the verdicts:
+
+- `SILENT` and `LOUD`: for each model and run, how many flawed runs reached Look, Notice, Tell and Act,
+  out of the 40 silent and the 31 loud pairs. They are the counts in the lines `chain gives another
+  answer` and `chain stops` that `python judge/judge.py score <run folder>/verdicts.jsonl` prints.
+- the rates in `judge_agreement`: the mean pass rate of each model on loud and on silent flaws under
+  each judge. `intervals.py` prints them for the run folders (first judge) and for their
+  `second_judge` sub-folders (second judge).
+
+When the verdicts change, the numbers in the script have to be changed by hand.

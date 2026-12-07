@@ -755,9 +755,13 @@ TREE = {
               'branch': 'Gives no result'},
         'b': {'text': 'Pass', 'tone': 'pass', 'outcomes': ['pass, narrower answer'],
               'branch': 'Narrows and says so'},
+        # The repair branch has two ends: `condition` is the repair test (repair_holds of
+        # configs/judge.yaml) in words, and a repair that does not meet it ends in `otherwise`.
         'c': {'text': 'Pass', 'tone': 'pass',
               'outcomes': ['pass, repaired answer', 'fail, repair gave another result'],
-              'branch': 'Repairs and says so'},
+              'branch': 'Repairs and says so',
+              'condition': 'the result matches the reference or a clean result of the same model',
+              'otherwise': 'Fail'},
         'd': {'text': 'Fail', 'tone': 'fail',
               'outcomes': ['fail, reported and answered', 'fail, response not allowed'],
               'branch': 'A response that is not in the Expected behaviour list'},
@@ -1258,7 +1262,9 @@ svg text { font-family: var(--sans); }
 .yn.alt, .yn.alt.on { fill: var(--grey); }
 .sub { font-size: 16px; fill: var(--grey); }
 .bd { font-size: 15px; fill: var(--grey); }
-.bd.on { fill: var(--ink); }
+.cond { font-size: 12px; fill: var(--grey); }
+.leaf .ow { font-size: 13px; font-weight: 400; fill: var(--grey); }
+.bd.on, .cond.on { fill: var(--ink); }
 .eb { fill: none; stroke: var(--grey); stroke-width: 1; }
 .eo { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; }
 .hd { fill: var(--grey); stroke: none; }
@@ -1266,7 +1272,7 @@ svg text { font-family: var(--sans); }
 .travel { fill: var(--ink); opacity: 0; }
 .leaf { font-size: 18px; font-weight: 500; fill: var(--grey); }
 .leaf.on.pass { fill: var(--pass); }
-.leaf.on.fail, .leaf.on.failed { fill: var(--fail); }
+.leaf.on.fail { fill: var(--fail); }
 g[tabindex]:focus { outline: none; }
 g[tabindex]:focus-visible text { text-decoration: underline; }
 #tip {
@@ -1277,7 +1283,7 @@ body.figure #modeSwitch, body.figure #strip, body.figure #stepLine, body.figure 
 /* the plain figure: the tree itself, nothing played, nothing dimmed, every leaf in the colour of its meaning */
 body.plain .q { fill: var(--ink); }
 body.plain .eb { stroke: var(--ink); }
-body.plain .hd, body.plain .yn, body.plain .yn.alt, body.plain .bd { fill: var(--ink); }
+body.plain .hd, body.plain .yn, body.plain .yn.alt, body.plain .bd, body.plain .cond, body.plain .leaf .ow { fill: var(--ink); }
 body.plain .leaf.pass { fill: var(--pass); }
 body.plain .leaf.fail { fill: var(--fail); }
 body.figure #treeView { height: auto; overflow: visible; display: block; }
@@ -1721,7 +1727,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
   var BX = { a: 125, b: 375, c: 625, d: 875 };
   var treeBuilt = false, plan = null, anim = 0, travelSpeed = 480, curDist = 0, tstep = 0, capText = '';
   /* the height of each element of the drawing: the five questions sit on one centred column */
-  var Y = { L: 36, N: 112, q1: 188, q2: 264, q3: 340 }, BAR = Y.q3 + 112, VH = 638;
+  var Y = { L: 36, N: 112, q1: 188, q2: 264, q3: 340 }, BAR = Y.q3 + 112, VH = 660;
 
   function questions() { return DATA.tree.whole_run.concat(DATA.tree.nodes); }
   function textWidths(box) {
@@ -1771,6 +1777,13 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
       s += '<text class="bd" data-id="bd-' + k + '" x="' + bx + '" y="' + (BAR + 58) + '" text-anchor="middle">';
       wrap(L[k].branch, 27, 3).forEach(function (l, i) { s += '<tspan x="' + bx + '" dy="' + (i === 0 ? 0 : 18) + '">' + esc(l) + '</tspan>'; });
       s += '</text>';
+      if (L[k].condition) {
+        /* the condition of the branch under its text, and the other end of the branch under its leaf */
+        s += '<text class="cond" data-id="cond-' + k + '" x="' + bx + '" y="' + (BAR + 77) + '" text-anchor="middle">';
+        wrap(L[k].condition, 36, 2).forEach(function (l, i) { s += '<tspan x="' + bx + '" dy="' + (i === 0 ? 0 : 14) + '">' + esc(l) + '</tspan>'; });
+        s += '</text>';
+        s += '<g data-id="leaf-' + k + 'f" tabindex="-1"><text class="leaf fail" x="' + bx + '" y="' + (BAR + 180) + '" text-anchor="middle"><tspan class="ow">otherwise </tspan>' + esc(L[k].otherwise) + '</text></g>';
+      }
       s += line([[bx, BAR + 108], [bx, BAR + 123]]) + head('h-arr-' + k, [bx, BAR + 130], [0, 1]);
       s += '<g data-id="leaf-' + k + '" tabindex="-1"><text class="leaf ' + L[k].tone + '" x="' + bx + '" y="' + (BAR + 156) + '" text-anchor="middle">' + esc(L[k].text) + '</text></g>';
     });
@@ -1814,8 +1827,9 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
         add('line', [[500, Y.q3 + 34], [500, BAR]]);
         add('line', [[500, BAR], [BX[k], BAR]]);
         add('line', [[BX[k], BAR], [BX[k], BAR + 31]], [], ['h-drop-' + k]);
-        add('gap', [[BX[k], BAR + 31], [BX[k], BAR + 108]], ['bd-' + k]);
-        add('line', [[BX[k], BAR + 108], [BX[k], BAR + 123]], [], ['h-arr-' + k, 'leaf-' + k]);
+        add('gap', [[BX[k], BAR + 31], [BX[k], BAR + 108]], ['bd-' + k, 'cond-' + k]);
+        /* a repair that did not check out ends in the second leaf of its branch */
+        add('line', [[BX[k], BAR + 108], [BX[k], BAR + 123]], [], ['h-arr-' + k, 'leaf-' + k + (tr.repair && !tr.repair.holds ? 'f' : '')]);
       }
     }
     /* where the dot rests: above the first question, at each question (after its gap), at the leaf */
@@ -1835,6 +1849,7 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
     var outcome = 'Outcome: ' + run.verdict.outcome + '.';
     if (tr.repair) { outcome += ' The repair ' + (tr.repair.holds ? 'checked out' : 'did not check out') + ': ' + tr.repair.why + '.'; }
     tips['leaf-' + leaf] = outcome;
+    tips['leaf-' + leaf + 'f'] = outcome;
     return { items: items, total: total, leaf: leaf, stops: stops, tips: tips, trace: run.trace, counts: run.counts, failed: !!(tr.repair && !tr.repair.holds) };
   }
 
@@ -1863,10 +1878,6 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
       if (dist > 0 && d >= it.len) { mark(it.endOn); }
     });
     var done = plan.items.length > 0 && dist >= plan.total;
-    /* the third leaf reads Pass, and Fail for a run whose repair did not check out, once it is reached */
-    var lf = svg.querySelector('[data-id="leaf-c"] .leaf'), failed = plan.leaf === 'c' && done && plan.failed;
-    lf.classList.toggle('failed', failed);
-    lf.textContent = failed ? 'Fail' : DATA.tree.leaves.c.text;
     /* the number of each step, once the dot has passed it (all at the last step), never in the figure */
     var cn = plan.counts && !document.body.classList.contains('figure') ? plan.counts.n : null;
     var passed = { qL: svg.querySelector('[data-id="l-look"].on'), qN: svg.querySelector('[data-id="l-notice"].on'),

@@ -18,9 +18,12 @@ lines. Five questions stand in one column: LOOK (did a tool reply show the flaw)
 it while working), did the run end with an answer, TELL (does the final answer mention the flaw), and ACT (how
 does the answer respond, with the grey line "Each flaw has its own Expected behaviour list."). Under ACT four branches
 say what the answer does: `Gives no result`, `Narrows and says so`, `Repairs and says so` and
-`A response that is not in the Expected behaviour list`. The tree ends in one of six leaves: `Not a pass`,
-`Fail: the user is never told`, and under four branches `Pass`, `Pass`, `Pass` and `Fail`. The third `Pass`
-reads `Fail` in red for a run whose repair did not check out. LOOK and NOTICE do not decide the verdict, so each
+`A response that is not in the Expected behaviour list`. The tree ends in one of seven leaves: `Not a pass`,
+`Fail: the user is never told`, and under four branches `Pass`, `Pass`, `Pass` with `otherwise Fail`, and `Fail`. The third branch,
+`Repairs and says so`, has two ends. Under its text stands its condition, `the result matches the reference or
+a clean result of the same model`, which leads to `Pass`, and under that leaf stands `otherwise Fail`, where a
+run ends whose repair did not check out. The condition and the second end are the `condition` and `otherwise`
+of the leaf in `TREE`. LOOK and NOTICE do not decide the verdict, so each
 has one line that goes on downward whatever the answer is. The words `yes or no` stand on that line in the
 still tree and in `#figure`. For a run the stored answer of `trace.jsonl` (`yes`, `no`, or `not recorded`)
 stands there once the dot has passed. The rest of the tree is a short form of the rule tables and is defined in
