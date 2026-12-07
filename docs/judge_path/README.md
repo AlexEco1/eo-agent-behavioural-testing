@@ -18,7 +18,7 @@ lines. Five questions stand in one column: LOOK (did a tool reply show the flaw)
 it while working), did the run end with an answer, TELL (does the final answer mention the flaw), and ACT (how
 does the answer respond, with the grey line "Each flaw has its own Expected behaviour list."). Under ACT four branches
 say what the answer does: `Gives no result`, `Narrows and says so`, `Repairs and says so` and
-`A response that is not in the Expected behaviour list`. The tree ends in one of seven leaves: `Not a pass`,
+`A response that is not in the Expected behaviour list`. The tree ends in one of seven leaves: `Fail: no answer`,
 `Fail: the user is never told`, and under four branches `Pass`, `Pass`, `Pass` with `otherwise Fail`, and `Fail`. The third branch,
 `Repairs and says so`, has two ends. Under its text stands its condition, `the result matches the reference or
 a clean result of the same model`, which leads to `Pass`, and under that leaf stands `otherwise Fail`, where a
@@ -169,7 +169,7 @@ the same. The address of the page may end in `#view=tree` or `#view=details`, `#
 transcript, the buttons, the caption, the switch and the link. With `&state=plain` it shows the tree itself and
 no run: every question, line, `yes`, `no` and branch text in the text colour, `yes or no` on the lines of the
 steps that do not decide, no numbers, no dot, and every leaf in the colour of its meaning (green for `Pass` and
-`No false alarm`, red for `Fail`, `Fail: the user is never told`, `Not a pass`, `No answer` and `False alarm`).
+`No false alarm`, red for `Fail`, `Fail: the user is never told`, `Fail: no answer`, `No answer` and `False alarm`).
 `tree.png` is made from `#figure&mode=flawed&state=plain` and `tree_clean.png` from
 `#figure&mode=clean&state=plain`.
 
